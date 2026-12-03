@@ -32,6 +32,11 @@ On every start, the `gen` service sets up the local bucket, runs `migrate` and u
 - **`s3.localhost`**: the app and your browser must reach the storage under the same name, because signed file URLs include it. Chrome and Firefox resolve `*.localhost` to your machine automatically. For Safari or command-line tools, add `127.0.0.1 s3.localhost` to `/etc/hosts`.
 - **Debugging** (VS Code task `docker-compose: debug`): `docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build`, then attach to `localhost:5678` ("Python: Remote Attach"). Django's runserver starts after the debugger attaches.
 - **Using a real bucket instead**: put its settings in `config/dev-remote.env` and run `GEN_ENV_FILE=./config/dev-remote.env docker compose up`. The local bucket setup step skips any non-local endpoint.
+- **Emails are not sent locally.** With no `SENDGRID_API_KEY`, every email the app sends (sign-up confirmation, password reset, ...) is printed to the app log. To confirm a new account, copy the link from the log:
+  ```sh
+  docker compose logs gen | grep -A40 "[S]ubject:"
+  ```
+  The superuser created with `createsuperuser` does not need email confirmation.
 - **Reset everything** (database and files): `docker compose down -v`.
 - All ports are bound to `127.0.0.1`. `config/*.env` files are git-ignored except `config/example.env`.
 - Dependencies: edit `app/requirements.in`, then regenerate the hash-pinned `app/requirements.txt` with the command in its header.
