@@ -1,5 +1,5 @@
 # Official python image
-FROM python:3.10-alpine3.19 AS builder
+FROM python:3.12-alpine3.24 AS builder
 
 # Labels
 LABEL maintainer="andrei.torres@ontariotechu.net"
@@ -21,7 +21,7 @@ RUN set -ex \
     && apk add --no-cache --virtual .build-deps python3-dev postgresql-dev gcc make libc-dev zlib-dev jpeg-dev libffi-dev freetype-dev \
     && python -m venv /env \
     && /env/bin/pip install --upgrade pip setuptools wheel\
-    && /env/bin/pip install --no-cache-dir -r $GEN_HOME/app/requirements.txt \
+    && /env/bin/pip install --no-cache-dir --require-hashes -r $GEN_HOME/app/requirements.txt \
     && runDeps="$(scanelf --needed --nobanner --recursive /env \
         | awk '{ gsub(/,/, "\nso:", $2); print "so:" $2 }' \
         | sort -u \
@@ -33,7 +33,7 @@ RUN set -ex \
 # Copy project
 ADD app $GEN_HOME/app
 
-FROM python:3.10-alpine3.19
+FROM python:3.12-alpine3.24
 
 # Create user that will run the project
 RUN addgroup -S gen --gid 1000 \
@@ -72,4 +72,4 @@ ENV PATH /env/bin:$PATH
 # Set communication port
 EXPOSE 8000
 
-CMD gunicorn GEN.asgi:application --bind :8000 --workers $GUNICORN_WORKERS --worker-class uvicorn.workers.UvicornWorker --worker-tmp-dir /dev/shm --timeout $GUNICORN_TIMEOUT --log-level $GUNICORN_LOGLEVEL
+CMD gunicorn GEN.asgi:application --bind :8000 --workers $GUNICORN_WORKERS --worker-class uvicorn_worker.UvicornWorker --worker-tmp-dir /dev/shm --timeout $GUNICORN_TIMEOUT --log-level $GUNICORN_LOGLEVEL
