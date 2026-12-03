@@ -7,7 +7,7 @@ from upload_validator import FileTypeValidator
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from GEN.storage_backends import MediaStorage
+from GEN.storage_backends import MediaStorage, PrivateMediaStorage
 from GEN.support_methods import duplicate_object
 
 # Get an instance of a logger
@@ -49,6 +49,10 @@ class PdfFile(ContentItem):
         _("pdf"),
         upload_to=user_directory_path,
         help_text=_("Format accepted: PDF."),
+        # Private bucket prefix + short-lived signed URLs, so course PDFs are
+        # not readable by anyone who obtains the URL. Existing files are moved
+        # with: python manage.py move_pdfs_to_private
+        storage=PrivateMediaStorage(),
         validators=[FileTypeValidator(allowed_types=["application/pdf"])],
     )
 

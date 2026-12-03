@@ -13,8 +13,8 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from api.views import ThrottledObtainAuthToken
 from core import views as core_views
-from rest_framework.authtoken import views as authtoken_views
 
 from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
@@ -47,7 +47,7 @@ urlpatterns += [
 # rest framework api
 urlpatterns += [
     path("api-auth/", include("rest_framework.urls")),
-    path("api-token-auth/", authtoken_views.obtain_auth_token, name="api-token-auth"),
+    path("api-token-auth/", ThrottledObtainAuthToken.as_view(), name="api-token-auth"),
     path("api/", include("api.urls", namespace="api")),
 ]
 

@@ -9,12 +9,20 @@ from courses.serializers import (
     VideoFileSerializer,
 )
 from rest_framework import generics, status
+from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from videos.models import VideoFile
 
 from django.contrib.auth.models import User
+
+
+# Token login endpoint with a strict rate limit to slow down credential guessing
+class ThrottledObtainAuthToken(ObtainAuthToken):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_auth"
 
 
 # App: accounts (user and profile data)

@@ -35,6 +35,21 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", False) == "True"
 
+# Refuse to start in production with a missing or placeholder secret key
+# (e.g. the value shipped in .do/deploy.template.yaml or config/example.env).
+if not DEBUG and (
+    not SECRET_KEY
+    or "placeholder" in SECRET_KEY.lower()
+    or SECRET_KEY.startswith("django-insecure")
+):
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is missing or a placeholder. "
+        "Generate one with: python -c 'from django.core.management.utils "
+        "import get_random_secret_key; print(get_random_secret_key())'"
+    )
+
 # Getting list of allowed hosts from environemnt variable
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1").split(",")
 # On production, appending server local ip to avoid issues while doing health checks
@@ -313,7 +328,6 @@ if not DEBUG:
     SESSION_EXPIRE_AT_BROWSER_CLOSE = True
     SECURE_SSL_REDIRECT = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_BROWSER_XSS_FILTER = True
     SECURE_HSTS_PRELOAD = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
@@ -474,13 +488,15 @@ TINYMCE_DEFAULT_CONFIG = {
     "cleanup_on_startup": True,
     "custom_undo_redo_levels": 20,
     # 'theme': 'modern',
+    # TinyMCE 6 (django-tinymce 4.x): paste/hr are core features now and the
+    # print plugin was removed; styleselect/fontsizeselect became styles/fontsize.
     "plugins": """
-            paste save link image media preview codesample
+            save link image media preview codesample
             table code lists fullscreen insertdatetime searchreplace wordcount visualblocks
-            visualchars code autolink lists charmap print anchor
+            visualchars autolink charmap anchor pagebreak nonbreaking
             """,
     "toolbar1": """
-            paste | fullscreen | bold italic underline | styleselect | fontsizeselect |
+            pastetext | fullscreen | bold italic underline | styles | fontsize |
             forecolor | alignleft aligncenter alignright alignjustify | indent outdent |
             bullist numlist table | link image media | codesample |
             visualblocks visualchars | charmap hr pagebreak nonbreaking anchor | insertdatetime |
@@ -525,4 +541,16 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # Rate limits. Note: counters live in the default (per-process, in-memory)
+    # cache, so the effective limit scales with the number of gunicorn workers.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("API_THROTTLE_ANON", "30/min"),
+        "user": os.getenv("API_THROTTLE_USER", "300/min"),
+        # used by api.views.ThrottledObtainAuthToken (POST /api-token-auth/)
+        "token_auth": os.getenv("API_THROTTLE_TOKEN_AUTH", "5/min"),
+    },
 }
