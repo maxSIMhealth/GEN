@@ -11,6 +11,31 @@ For more information, check our pages at [www.maxsimgen.com](https://www.maxsimg
 
 Please check the [wiki](https://github.com/maxsimhealth/GEN/wiki) for specific details.
 
+# Local development
+You only need Docker (Docker Desktop or OrbStack). The local stack runs entirely on your machine, with no cloud credentials:
+
+| Service | What | URL |
+|---|---|---|
+| `gen` | Django app (gunicorn, auto-reload) | http://localhost:8000 |
+| `postgres` | PostgreSQL 15 (same major version as production) | `localhost:5432` |
+| `s3` | [SeaweedFS](https://github.com/seaweedfs/seaweedfs), S3-compatible storage for static and media files | http://s3.localhost:9000 |
+
+```sh
+cp config/example.env config/dev.env        # works as-is for local development
+docker compose up --build
+docker compose exec gen python manage.py createsuperuser
+```
+
+On every start, the `gen` service sets up the local bucket, runs `migrate` and uploads static files (`scripts/dev-start.sh`). The first start takes a little longer.
+
+**Notes**
+- **`s3.localhost`**: the app and your browser must reach the storage under the same name, because signed file URLs include it. Chrome and Firefox resolve `*.localhost` to your machine automatically. For Safari or command-line tools, add `127.0.0.1 s3.localhost` to `/etc/hosts`.
+- **Debugging** (VS Code task `docker-compose: debug`): `docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build`, then attach to `localhost:5678` ("Python: Remote Attach"). Django's runserver starts after the debugger attaches.
+- **Using a real bucket instead**: put its settings in `config/dev-remote.env` and run `GEN_ENV_FILE=./config/dev-remote.env docker compose up`. The local bucket setup step skips any non-local endpoint.
+- **Reset everything** (database and files): `docker compose down -v`.
+- All ports are bound to `127.0.0.1`. `config/*.env` files are git-ignored except `config/example.env`.
+- Dependencies: edit `app/requirements.in`, then regenerate the hash-pinned `app/requirements.txt` with the command in its header.
+
 # Publications
 
 ## Book chapter

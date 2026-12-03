@@ -1,31 +1,72 @@
-version: '3'
+# Local development stack: GEN + Postgres 15 + SeaweedFS (S3-compatible storage).
+#   cp config/example.env config/dev.env
+#   docker compose up --build            -> http://localhost:8000
+# Debugger (debugpy on :5678, Django runserver):
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build
+# Use another env file (e.g. a real dev bucket):
+#   GEN_ENV_FILE=./config/dev-remote.env docker compose up
+# All ports are bound to 127.0.0.1 only.
 
 services:
   gen:
-    container_name: gen
-    user: 1000:1000
     build:
       context: .
       dockerfile: ./Dockerfile
-    restart: "on-failure"
-    env_file: ./config/dev.env
+    user: "1000:1000"
+    restart: on-failure
+    env_file: ${GEN_ENV_FILE:-./config/dev.env}
     volumes:
       - ./app:/gen/app
-      - ./static:/gen/static
-      - ./media:/gen/media
-    command: gunicorn GEN.asgi:application --workers 2 --bind :8000 --worker-class uvicorn_worker.UvicornWorker --worker-tmp-dir /dev/shm --log-level Info --timeout 1000
+      - ./scripts:/gen/scripts:ro
+    command: ["sh", "/gen/scripts/dev-start.sh"]
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
 
   postgres:
-    image: "postgres:13"
+    # Keep in step with the production database (DigitalOcean managed PostgreSQL 15)
+    image: postgres:15-alpine
+    env_file: ${GEN_ENV_FILE:-./config/dev.env}
     ports:
-      - "5432:5432"
-    env_file: ./config/dev.env
+      - "127.0.0.1:5432:5432"
     volumes:
-    - "postgres:/var/lib/postgresql/data/"
+      - postgres15:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  s3:
+    # S3-compatible object storage for local development (replaces AWS/DO Spaces).
+    # Credentials: config/seaweedfs/s3.json (must match AWS_* in config/dev.env).
+    image: chrislusf/seaweedfs:4.56
+    command:
+      - mini
+      - -dir=/data
+      - -s3.port=9000
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - s3data:/data
+      - ./config/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      default:
+        # The app and your browser must reach the same host name, because S3
+        # signed URLs include it (browser: *.localhost resolves to 127.0.0.1).
+        aliases:
+          - s3.localhost
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:9000/ || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
 volumes:
-  postgres:
+  postgres15:
+  s3data:
