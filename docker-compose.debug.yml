@@ -1,32 +1,14 @@
-version: '3'
+# Debug override: Django runserver under debugpy (attach your IDE to localhost:5678).
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build
+# The server waits for the debugger to attach before starting.
 
 services:
   gen:
-    container_name: gen
-    user: 1000:1000 
-    build:
-      context: .
-      dockerfile: ./Dockerfile
-    restart: "on-failure" 
-    env_file: ./config/dev.env
-    volumes:
-      - ./app:/gen/app
-      - ./static:/gen/static
-      - ./media:/gen/media
-    command: ["sh", "-c", "pip install debugpy -t /tmp && python /tmp/debugpy --wait-for-client --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:8000 --nothreading"]
+    command:
+      - sh
+      - /gen/scripts/dev-start.sh
+      - sh
+      - -c
+      - pip install -q debugpy -t /tmp/debugpy && python /tmp/debugpy/debugpy --wait-for-client --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:8000 --nothreading
     ports:
-      - 8000:8000
-      - 5678:5678
-    depends_on:
-      - postgres
-
-  postgres:
-    image: "postgres:13"
-    ports:
-      - 5432:5432
-    env_file: ./config/dev.env
-    volumes:
-    - "postgres:/var/lib/postgresql/data/"
-
-volumes:
-  postgres:
+      - "127.0.0.1:5678:5678"
