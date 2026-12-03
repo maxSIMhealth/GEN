@@ -347,8 +347,14 @@ else:
 # E-mail backend
 #
 
-EMAIL_BACKEND = "sendgrid_backend.SendgridBackend"
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
+# Local development without a SendGrid key: print emails (sign-up confirmation,
+# password reset, ...) to the app log instead of failing. The SendGrid backend
+# needs a valid key even in sandbox mode. Production (DEBUG=False) always uses SendGrid.
+if DEBUG and not SENDGRID_API_KEY:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "sendgrid_backend.SendgridBackend"
 SENDGRID_TRACK_EMAIL_OPENS = True
 SENDGRID_TRACK_CLICKS_HTML = False
 SENDGRID_TRACK_CLICKS_PLAIN = False
