@@ -1,15 +1,7 @@
 # How to generate graphs
 (based on https://simpleit.rocks/python/django/generate-uml-class-diagrams-from-django-models/)
 
-- Install django extensions: `pip install django-extensions`
-- Add to installed apps:
-```
-INSTALLED_APPS = (
-    ...
-    'django_extensions',
-    ...
-)
-```
+- django-extensions is already installed, and GEN enables it when `DEBUG` is on (local development); it is off in production
 - Install diagrams generators, either graphviz or dotplus
 - If you install graphviz on windows, don't forget to add the binaries location to the PATH system variable
 

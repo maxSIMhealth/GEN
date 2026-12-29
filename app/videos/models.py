@@ -10,7 +10,6 @@ from PIL import Image
 from upload_validator import FileTypeValidator
 
 # from django.core.validators import FileExtensionValidator
-from django.core.files.storage import get_storage_class
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from GEN import settings as django_settings
@@ -24,8 +23,6 @@ from .support_methods import crop_image, read_frame_as_jpeg
 # Get an instance of a logger
 logger = logging.getLogger(__name__)
 
-# Media storage object to be able to obtain media full url
-media_storage = get_storage_class()()
 
 
 class VideoFileQuerySet(models.QuerySet):

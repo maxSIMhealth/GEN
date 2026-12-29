@@ -14,6 +14,7 @@ https://docs.djangoproject.com/en/3.1/ref/settings/
 import json
 import logging.config
 import os
+import sys
 
 from django.contrib.messages import constants as messages
 from django.utils.log import DEFAULT_LOGGING as LOGGING
@@ -92,11 +93,9 @@ INSTALLED_APPS = [
     "embed_video",
     "django_bootstrap5",
     "vote",
-    "debug_toolbar",
     "crispy_forms",
     "crispy_bootstrap5",
     "adminsortable2",
-    "django_extensions",
     "import_export",
     # "sri",
     "rosetta",
@@ -126,6 +125,10 @@ INSTALLED_APPS = [
 
 SITE_ID = 1
 
+# django-vote 2.5.0 ships a broken squashed migration; use its migrations
+# vendored in GEN/vote_migrations (see that package's docstring).
+MIGRATION_MODULES = {"vote": "GEN.vote_migrations"}
+
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 
 CRISPY_TEMPLATE_PACK = "bootstrap5"
@@ -138,8 +141,8 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
 
 # Provide a lists of languages which your site supports.
@@ -244,8 +247,6 @@ TIME_ZONE = "UTC"
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 # Contains the path list where Django should look into for django.po files for all supported languages
@@ -279,7 +280,6 @@ if USE_S3:
     # AWS_QUERYSTRING_EXPIRE = "3600"
 
     # S3 static settings
-    STATICFILES_STORAGE = "GEN.storage_backends.StaticStorage"
     AWS_STATIC_LOCATION = f"{AWS_LOCATION}/static"
     STATIC_URL = (
         f"{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/{AWS_STATIC_LOCATION}/"
@@ -297,8 +297,12 @@ if USE_S3:
     )
 
     # general media settings
-    DEFAULT_FILE_STORAGE = "GEN.storage_backends.MediaStorage"
     MEDIA_ROOT = "media/"
+
+    STORAGES = {
+        "default": {"BACKEND": "GEN.storage_backends.MediaStorage"},
+        "staticfiles": {"BACKEND": "GEN.storage_backends.StaticStorage"},
+    }
 
 else:
     GEN_HOME = os.getenv("GEN_HOME")
@@ -368,7 +372,18 @@ SENDGRID_ECHO_TO_STDOUT = DEBUG
 # Debug toolbar settings
 #
 
-DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _request: DEBUG}
+# Development only: never installed in production, nor while tests run (the test
+# runner turns DEBUG off, so the toolbar's URLs would be missing).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+ENABLE_DEBUG_TOOLBAR = DEBUG and not TESTING
+# Developer tools (shell_plus, graph_models, ...): development only.
+if DEBUG:
+    INSTALLED_APPS += ["django_extensions"]
+
+if ENABLE_DEBUG_TOOLBAR:
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE += ["debug_toolbar.middleware.DebugToolbarMiddleware"]
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _request: True}
 
 #
 # Logging Configuration
@@ -416,6 +431,10 @@ USE_SOCIAL_AUTH = os.getenv("USE_SOCIAL_AUTH", "False") == "True"
 USE_SOCIAL_AUTH_ONLY = os.getenv("USE_SOCIAL_AUTH_ONLY", "False") == "True"
 SOCIAL_AUTH_PROVIDERS = [p for p in os.getenv("SOCIAL_AUTH_PROVIDERS", "").split(",") if p]
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.CustomSocialAccountAdapter"
+# A social login whose (verified) email matches an existing account signs into
+# that account and links the social account to it.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # SOCIALACCOUNT_PROVIDERS = ast.literal_eval(os.getenv("SOCIAL_AUTH"))
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
@@ -436,16 +455,16 @@ SOCIALACCOUNT_PROVIDERS = {
     },
 }
 
-ACCOUNT_EMAIL_REQUIRED = True
-SOCIALACCOUNT_QUERY_EMAIL = ACCOUNT_EMAIL_REQUIRED
-SOCIALACCOUNT_EMAIL_REQUIRED = ACCOUNT_EMAIL_REQUIRED
+# Log in with email (no usernames); email required at sign-up and verified.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+SOCIALACCOUNT_QUERY_EMAIL = True
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1
-ACCOUNT_AUTHENTICATION_METHOD = "email"
-ACCOUNT_USERNAME_REQUIRED = False
 ACCOUNT_UNIQUE_EMAIL = True
-ACCOUNT_LOGIN_ATTEMPTS_LIMIT = 5
-ACCOUNT_LOGIN_ATTEMPTS_TIMEOUT = 86400  # 1 day in seconds
+# Failed logins: 5 per account per day (as before with ACCOUNT_LOGIN_ATTEMPTS_*),
+# plus a per-IP limit that doesn't lock out a whole campus behind one NAT.
+ACCOUNT_RATE_LIMITS = {"login_failed": "20/m/ip,5/1d/key"}
 ACCOUNT_FORMS = {"signup": "accounts.forms.SignUpForm"}
 
 #
