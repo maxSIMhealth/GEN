@@ -50,6 +50,9 @@
     let submitting = false
     let file = null
     let signedUrl = null
+    // storage key and Content-Type issued by the server with the signed URL
+    let uploadKey = null
+    let uploadContentType = null
     let xhr = null
     
     // translatable messages
@@ -78,9 +81,14 @@
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': "{{ csrf_token }}"}
       })
 
-      const {url} = await response.json()
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data.error || messageUploadFailed)
+      }
+      uploadKey = data.key
+      uploadContentType = data.contentType
 
-      return url;
+      return data.url;
     }
 
     const handleSubmit = async event => {
@@ -95,7 +103,14 @@
         submitButton.disabled = false;
         alert("You must select a video file to submit.")
       } else {
-        signedUrl = await getSignedUrl();
+        try {
+          signedUrl = await getSignedUrl();
+        } catch (error) {
+          setIsSubmitting(false);
+          submitButton.disabled = false;
+          alert(error.message)
+          return;
+        }
         originalFilenameInput.value = selectedFile.files[0].name
 
         try {
@@ -164,14 +179,8 @@
         submitButton.disabled = false;
         progressBar.style.width = "100%";
         
-        // Create a new URL object
-        const tempUrl = new URL(signedUrl);
-        
-        // Get the pathname from the URL object
-        const tempUrlPath = tempUrl.pathname;
-        
-        // Remove the leading slash to get the S3 key
-        s3KeyInput.value = tempUrlPath.substring(1);
+        // storage key issued by the server (checked again when the form is saved)
+        s3KeyInput.value = uploadKey;
         
         // Reset file field
         selectedFile.value = null
@@ -197,7 +206,8 @@
       xhr.addEventListener("abort", abortHandler, false);
       xhr.addEventListener("loadend", loadendHandler, false);
       xhr.open("PUT", signedUrl);
-      xhr.setRequestHeader("Content-Type", file.type);
+      // must match the Content-Type the URL was signed with
+      xhr.setRequestHeader("Content-Type", uploadContentType);
       xhr.send(formData.get("file"));
     }
   </script>
