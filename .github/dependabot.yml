@@ -1,0 +1,54 @@
+# Dependabot version updates: weekly pull requests for outdated dependencies.
+# Security alerts and security update PRs are separate and arrive as advisories
+# are published. CI (.github/workflows/ci.yml) builds the image and runs the
+# tests on every Dependabot PR.
+#
+# Python: app/requirements.in holds the ranges, app/requirements.txt is the
+# hash-pinned lockfile generated from it with `uv pip compile`. Dependabot
+# regenerates the lockfile. Major upgrades and the deliberate caps below are
+# left to a person: change requirements.in and regenerate (see its header).
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Major versions are deliberate upgrades (changelogs, code changes)
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Stay on the 5.2 LTS (supported until April 2028)
+      - dependency-name: "django"
+        versions: [">=5.3"]
+      # 5.0 breaks django-modeltranslation's manager patching
+      - dependency-name: "django-model-utils"
+        versions: [">=5.0"]
+      # 1.36+ sends checksum headers that S3-compatible storage (Spaces) may reject
+      - dependency-name: "boto3"
+        versions: [">=1.36"]
+      - dependency-name: "botocore"
+        versions: [">=1.36"]
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    ignore:
+      # Python 3.12 is a deliberate choice; Alpine/patch updates still come through
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      github-actions:
+        patterns: ["*"]

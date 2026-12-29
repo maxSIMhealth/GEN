@@ -1,0 +1,10 @@
+# Accepted Trivy findings for the GEN image, each with its reason.
+# Review these when the base image or pip is updated; remove a line once it no
+# longer applies.
+
+# setuptools CVE-2025-47273 (path traversal in setuptools.package_index).
+# False positive: pip vendors only pkg_resources from setuptools and lists it
+# as "setuptools==70.3.0" in pip/_vendor/vendor.txt, which Trivy reads. The
+# vulnerable module (package_index.py) isn't part of pip's copy, and pip isn't
+# used at runtime. The real setuptools in /env is 84.x (fixed since 78.1.1).
+CVE-2025-47273

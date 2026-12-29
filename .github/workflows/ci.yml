@@ -1,0 +1,131 @@
+# Dependency audit, tests and image scan.
+#
+# - audit: known vulnerabilities in the locked Python dependencies (pip-audit).
+#   Also runs weekly, so new advisories show up as a failed run.
+# - test: builds the production image (Alpine, hash-checked install) and runs
+#   the local stack (Postgres + SeaweedFS) with the test suite.
+# - image-scan: Trivy scan of the built image (OS and Python packages).
+#   Report-only for now: results go to the Security tab on master.
+#   Accepted findings, with reasons: .trivyignore
+#
+# Actions are pinned to commits; Dependabot keeps the pins up to date.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: pip-audit (locked requirements)
+        # Accepted, with reason (remove each line once fixed):
+        # - GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: Pillow ImageMath, no fix
+        #   released; GEN doesn't use ImageMath.
+        run: >
+          uvx --from "pip-audit==2.10.1" pip-audit
+          --requirement app/requirements.txt --require-hashes --no-deps --disable-pip
+          --progress-spinner off
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GEN_ENV_FILE: ./config/example.env
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker compose build gen
+      - name: Start the stack
+        run: |
+          docker compose up -d
+          for i in $(seq 1 90); do
+            curl -fs -o /dev/null http://127.0.0.1:8000/ && echo "app is up" && exit 0
+            sleep 2
+          done
+          echo "app did not start"; docker compose logs gen; exit 1
+      - name: System checks
+        run: |
+          docker compose exec -T gen python manage.py check --fail-level WARNING
+          docker compose exec -T gen python manage.py makemigrations --check --dry-run
+          docker compose exec -T \
+            -e DJANGO_DEBUG=False \
+            -e DJANGO_ALLOWED_HOSTS=gen.example.org \
+            -e CSRF_TRUSTED_ORIGINS=https://gen.example.org \
+            -e DJANGO_SECRET_KEY=ci-only-$(openssl rand -hex 32) \
+            gen python manage.py check --deploy --fail-level WARNING
+      - name: Tests
+        run: docker compose exec -T gen python manage.py test core videos --noinput
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  image-scan:
+    name: Image scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t gen:ci .
+      - name: Trivy (summary in the log)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: gen:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: table
+          exit-code: "0"
+      - name: Trivy (SARIF for the Security tab)
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: gen:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-image.sarif
+          trivyignores: .trivyignore
+          exit-code: "0"
+          skip-setup-trivy: true
+      - name: Upload to the Security tab
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
