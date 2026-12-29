@@ -96,7 +96,6 @@ INSTALLED_APPS = [
     "crispy_forms",
     "crispy_bootstrap5",
     "adminsortable2",
-    "django_extensions",
     "import_export",
     # "sri",
     "rosetta",
@@ -377,6 +376,10 @@ SENDGRID_ECHO_TO_STDOUT = DEBUG
 # runner turns DEBUG off, so the toolbar's URLs would be missing).
 TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
 ENABLE_DEBUG_TOOLBAR = DEBUG and not TESTING
+# Developer tools (shell_plus, graph_models, ...): development only.
+if DEBUG:
+    INSTALLED_APPS += ["django_extensions"]
+
 if ENABLE_DEBUG_TOOLBAR:
     INSTALLED_APPS += ["debug_toolbar"]
     MIDDLEWARE += ["debug_toolbar.middleware.DebugToolbarMiddleware"]
