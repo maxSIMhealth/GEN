@@ -111,8 +111,11 @@ spec:
       scope: RUN_AND_BUILD_TIME
       type: SECRET
     http_port: 8000
+    # Built by .github/workflows/release-image.yml for each release:
+    # ghcr.io/maxsimhealth/gen:<tag>. Public image, so no registry_credentials.
+    # App Platform doesn't redeploy on new GHCR images: change the tag and deploy.
     image:
-      registry: andreibosco
-      registry_type: DOCKER_HUB
+      registry_type: GHCR
+      registry: maxsimhealth
       repository: gen
-      tag: 0.8.18.1
+      tag: "0.9"
