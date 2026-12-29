@@ -87,7 +87,7 @@ if settings.DEBUG:
     # delete user data
     urlpatterns += (path("reset/", core_views.reset, name="reset"),)
 
-    # django toolbar
+if getattr(settings, "ENABLE_DEBUG_TOOLBAR", False):
     import debug_toolbar
 
     urlpatterns = [

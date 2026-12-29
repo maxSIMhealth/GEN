@@ -14,6 +14,7 @@ https://docs.djangoproject.com/en/3.1/ref/settings/
 import json
 import logging.config
 import os
+import sys
 
 from django.contrib.messages import constants as messages
 from django.utils.log import DEFAULT_LOGGING as LOGGING
@@ -92,7 +93,6 @@ INSTALLED_APPS = [
     "embed_video",
     "django_bootstrap5",
     "vote",
-    "debug_toolbar",
     "crispy_forms",
     "crispy_bootstrap5",
     "adminsortable2",
@@ -139,7 +139,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
 
 # Provide a lists of languages which your site supports.
@@ -368,7 +367,14 @@ SENDGRID_ECHO_TO_STDOUT = DEBUG
 # Debug toolbar settings
 #
 
-DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _request: DEBUG}
+# Development only: never installed in production, nor while tests run (the test
+# runner turns DEBUG off, so the toolbar's URLs would be missing).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+ENABLE_DEBUG_TOOLBAR = DEBUG and not TESTING
+if ENABLE_DEBUG_TOOLBAR:
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE += ["debug_toolbar.middleware.DebugToolbarMiddleware"]
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _request: True}
 
 #
 # Logging Configuration
