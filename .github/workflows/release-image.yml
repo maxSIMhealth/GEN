@@ -1,0 +1,109 @@
+# Builds the production image for a release and publishes it to the GitHub
+# Container Registry: ghcr.io/<owner>/gen:<release tag> (e.g. ghcr.io/maxsimhealth/gen:0.9).
+#
+# Runs when a GitHub release is published. To build an existing tag again (or one
+# released before this workflow existed): Actions → "Release image" → Run workflow,
+# and enter the tag.
+#
+# DigitalOcean App Platform pulls the image from GHCR (see .do/deploy.template.yaml);
+# deploys stay manual: change the image tag in the app and deploy.
+#
+# Actions are pinned to commits; Dependabot keeps the pins up to date.
+name: Release image
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to build, e.g. 0.9"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-image-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the build provenance
+      attestations: write
+    env:
+      # From the event, never interpolated into scripts directly
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Validate the tag and image name
+        id: names
+        run: |
+          if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$'; then
+            echo "::error::Not a valid image tag: $RELEASE_TAG"; exit 1
+          fi
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/$owner/gen"
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Building $image:$RELEASE_TAG"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Commit of the tag
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          # App Platform only runs linux/amd64 images
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.names.outputs.image }}:${{ env.RELEASE_TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+            org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
+            org.opencontainers.image.title=GEN
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.names.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Summary
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          IMAGE_OWNER: ${{ steps.names.outputs.owner }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### Published \`$IMAGE:$RELEASE_TAG\`"
+            echo ""
+            echo "Digest: \`$DIGEST\`"
+            echo ""
+            echo "App Platform image source: registry type \`GHCR\`, registry \`$IMAGE_OWNER\`, repository \`gen\`, tag \`$RELEASE_TAG\`."
+          } >> "$GITHUB_STEP_SUMMARY"
