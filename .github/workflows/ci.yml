@@ -6,6 +6,7 @@
 #   the local stack (Postgres + SeaweedFS) with the test suite.
 # - image-scan: Trivy scan of the built image (OS and Python packages).
 #   Report-only for now: results go to the Security tab on master.
+#   Accepted findings, with reasons: .trivyignore
 #
 # Actions are pinned to commits; Dependabot keeps the pins up to date.
 name: CI
@@ -106,6 +107,7 @@ jobs:
           scanners: vuln
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           format: table
           exit-code: "0"
       - name: Trivy (SARIF for the Security tab)
@@ -118,6 +120,7 @@ jobs:
           ignore-unfixed: true
           format: sarif
           output: trivy-image.sarif
+          trivyignores: .trivyignore
           exit-code: "0"
           skip-setup-trivy: true
       - name: Upload to the Security tab
