@@ -56,7 +56,9 @@ class HelpFaqResource(resources.ModelResource):
 class HelpFaqAdmin(
     ImportExportMixin, ExportActionMixin, SortableAdminMixin, TabbedTranslationAdmin
 ):
-    change_list_template = "admin/import_export/change_list_export.html"
+    # Base template for import-export's buttons: keeps adminsortable2's
+    # drag-and-drop list (import-export renders its buttons on top of it).
+    change_list_template = "adminsortable2/change_list.html"
     list_display = ("question", "answer")
     exclude = ["custom_order"]
     readonly_fields = ["created", "modified"]
