@@ -126,6 +126,10 @@ INSTALLED_APPS = [
 
 SITE_ID = 1
 
+# django-vote 2.5.0 ships a broken squashed migration; use its migrations
+# vendored in GEN/vote_migrations (see that package's docstring).
+MIGRATION_MODULES = {"vote": "GEN.vote_migrations"}
+
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 
 CRISPY_TEMPLATE_PACK = "bootstrap5"
@@ -243,8 +247,6 @@ TIME_ZONE = "UTC"
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 # Contains the path list where Django should look into for django.po files for all supported languages
@@ -278,7 +280,6 @@ if USE_S3:
     # AWS_QUERYSTRING_EXPIRE = "3600"
 
     # S3 static settings
-    STATICFILES_STORAGE = "GEN.storage_backends.StaticStorage"
     AWS_STATIC_LOCATION = f"{AWS_LOCATION}/static"
     STATIC_URL = (
         f"{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/{AWS_STATIC_LOCATION}/"
@@ -296,8 +297,12 @@ if USE_S3:
     )
 
     # general media settings
-    DEFAULT_FILE_STORAGE = "GEN.storage_backends.MediaStorage"
     MEDIA_ROOT = "media/"
+
+    STORAGES = {
+        "default": {"BACKEND": "GEN.storage_backends.MediaStorage"},
+        "staticfiles": {"BACKEND": "GEN.storage_backends.StaticStorage"},
+    }
 
 else:
     GEN_HOME = os.getenv("GEN_HOME")
