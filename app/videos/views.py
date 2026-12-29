@@ -1,12 +1,13 @@
 import uuid
 
 from GEN.settings import AWS_STORAGE_BUCKET_NAME
-from core.support_methods import create_presigned_url
+from core.support_methods import create_presigned_url, s3_client
 from courses.models import Course, Section, User
 from discussions.models import Discussion
 
-import boto3
 import json
+
+from botocore.exceptions import ClientError
 
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render, reverse
 from django.utils.translation import gettext_lazy as _
-from django.views import generic
+from django.views.decorators.http import require_POST
 from GEN.decorators import course_enrollment_check
 from GEN.support_methods import enrollment_test
 
@@ -104,87 +105,103 @@ from .models import VideoFile
 #         return super().form_valid(form)
 
 
+# Video files the browser may upload straight to storage (signed_url view)
+UPLOAD_CONTENT_TYPES = {"mp4": "video/mp4", "mov": "video/quicktime"}
+# Session key holding the storage keys issued to this user by signed_url
+SESSION_UPLOAD_KEYS = "video_upload_keys"
+
+
+def upload_permission_error(user, course, section):
+    """
+    Returns why `user` may not upload a video to `section`, or None if they may.
+
+    - Upload sections ("U"): learners only, one video each.
+    - Video sections ("V"): course instructors only.
+    - Other section types don't accept uploads.
+    """
+    is_instructor = course in user.instructor.all()
+    if section.section_type == "U":
+        if is_instructor:
+            return _("Only learners are allowed to upload in this section.")
+        if section.section_items.filter(author=user).exists():
+            return _("You don't have permission to upload.")
+        return None
+    if section.section_type == "V":
+        return None if is_instructor else _("You don't have permission to upload.")
+    return _("This section does not support uploads.")
+
+
+def uploaded_object_exists(key):
+    try:
+        s3_client().head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key)
+        return True
+    except ClientError:
+        return False
+
+
 @login_required
 @course_enrollment_check(enrollment_test)
 def upload_video(request, pk, section_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    allow_submission = False
+    section = get_object_or_404(Section, pk=section_pk, course=course)
 
-    # check if user is a course instructor
-    is_instructor = bool(course in request.user.instructor.all())
-
-    # check if section type is upload
-    if section.section_type == "U":
-        if is_instructor:
-            messages.error(
-                request,
-                _("Only learners are allowed to upload in this section."),
-            )
-            return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
-        section_items = section.section_items.filter(author=request.user)
-        if not section_items:
-            allow_submission = True
-    elif section.section_type == "V":
-        if is_instructor:
-            allow_submission = True
-    else:
-        messages.error(
-            request,
-            _("This section does not support uploads."),
-        )
+    error = upload_permission_error(request.user, course, section)
+    if error:
+        messages.error(request, error)
         return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
-        # raise Http404("This section does not support uploads.")
 
-    if allow_submission:
-        if request.method == "POST":
+    if request.method == "POST":
+        form = UploadVideoForm(
+            request.POST, request.FILES, blind_data=course.blind_data
+        )
+
+        # if "Cancel" in request.POST["submit"]:
+        #     return redirect("section", pk=course.pk, section_pk=section.pk)
+        if form.is_valid():
+            # The storage key must be one that signed_url issued to this user
+            # (in this session) and the file must be in storage: the key comes
+            # back from the browser, so it can't be trusted on its own.
+            s3_key = form.cleaned_data.get("s3_key")
+            issued_keys = request.session.get(SESSION_UPLOAD_KEYS, [])
+            if not s3_key or s3_key not in issued_keys or not uploaded_object_exists(s3_key):
+                messages.error(request, _("The video upload failed. Please try again."))
+                return redirect("upload_video", pk=course.pk, section_pk=section.pk)
+            issued_keys.remove(s3_key)
+            request.session[SESSION_UPLOAD_KEYS] = issued_keys
+
+            VideoFile.objects.populate(True).create(
+                name=form.cleaned_data.get("name"),
+                description=form.cleaned_data.get("description"),
+                author=request.user,
+                course=course,
+                file=form.files.get("file"),
+                section=section,
+                mute_audio=section.mute_audio,
+                s3_key=s3_key,
+                original_file_name=form.cleaned_data.get("original_file_name"),
+                # if instructor, the video gets published
+                published=False,
+            )
+            messages.success(request, _("Upload successful."))
+            return redirect("section", pk=course.pk, section_pk=section.pk)
+    else:
+        if course.blind_data:
+            video_name = "User video (blind data)"
+            video_description = "No description"
             form = UploadVideoForm(
-                request.POST, request.FILES, blind_data=course.blind_data
+                initial={"name": video_name, "description": video_description},
+                blind_data=course.blind_data,
+            )
+        else:
+            form = UploadVideoForm(
+                blind_data=course.blind_data,
             )
 
-            # if "Cancel" in request.POST["submit"]:
-            #     return redirect("section", pk=course.pk, section_pk=section.pk)
-            if form.is_valid():
-                VideoFile.objects.populate(True).create(
-                    name=form.cleaned_data.get("name"),
-                    description=form.cleaned_data.get("description"),
-                    author=request.user,
-                    course=course,
-                    file=form.files.get("file"),
-                    section=section,
-                    mute_audio=section.mute_audio,
-                    s3_key=form.cleaned_data.get("s3_key"),
-                    original_file_name=form.cleaned_data.get("original_file_name"),
-                    # if instructor, the video gets published
-                    published=False,
-                )
-                messages.success(request, _("Upload successful."))
-                return redirect("section", pk=course.pk, section_pk=section.pk)
-        else:
-            if course.blind_data:
-                video_name = "User video (blind data)"
-                video_description = "No description"
-                form = UploadVideoForm(
-                    initial={"name": video_name, "description": video_description},
-                    blind_data=course.blind_data,
-                )
-            else:
-                form = UploadVideoForm(
-                    blind_data=course.blind_data,
-                )
-
-        return render(
-            request,
-            "videos/upload_video.html",
-            {"form": form, "course": course, "section": section},
-        )
-    else:
-        messages.error(
-            request,
-            _("You don't have permission to upload."),
-        )
-        return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
-        # raise Http404("You don't have permission to upload.")
+    return render(
+        request,
+        "videos/upload_video.html",
+        {"form": form, "course": course, "section": section},
+    )
 
 
 @login_required
@@ -377,32 +394,40 @@ def video_player(request, pk, section_pk, sectionitem_pk):
     else:
         raise Http404("This video is not published.")
 
-# @method_decorator(login_required, name="dispatch")
-class SignedURLView(generic.View):
-    def post(self, request, *args, **kwargs):
-        session = boto3.session.Session()
-        client = session.client(
-            "s3",
-            region_name=settings.AWS_S3_REGION_NAME,
-            # endpoint_url=settings.AWS_S3_ENDPOINT_URL,
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        )
-        user = get_object_or_404(User, pk=request.user.pk)
+@login_required
+@course_enrollment_check(enrollment_test)
+@require_POST
+def signed_url(request, pk, section_pk):
+    """
+    Returns a short-lived URL the browser uses to upload a video straight to
+    storage (PUT), with the storage key and the Content-Type it must send.
 
-        # Randomize file name
-        original_filename = json.loads(request.body)['fileName']
-        ext = original_filename.split(".")[-1]
-        random_filename = str(uuid.uuid4().hex)
-        new_filename = "%s.%s" % (random_filename, ext)
+    Same permission rules as upload_video. The key is generated here and
+    remembered in the session, so upload_video only accepts keys issued here.
+    """
+    course = get_object_or_404(Course, pk=pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
 
-        # File will be uploaded to MEDIA_ROOT/user_<id>/<filename>
-        url = client.generate_presigned_url(
-            ClientMethod="put_object",
-            Params={
-              "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
-              "Key": f"{settings.AWS_LOCATION}/media/private/user_{user.id}/{new_filename}",
-            },
-            ExpiresIn=300,
-        )
-        return JsonResponse({"url": url})
+    error = upload_permission_error(request.user, course, section)
+    if error:
+        return JsonResponse({"error": str(error)}, status=403)
+
+    try:
+        file_name = str(json.loads(request.body)["fileName"])
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
+    content_type = UPLOAD_CONTENT_TYPES.get(ext)
+    if content_type is None:
+        return JsonResponse({"error": str(_("Only MP4 and MOV videos can be uploaded."))}, status=400)
+
+    # Random file name in the user's private folder
+    key = f"{settings.AWS_PRIVATE_MEDIA_LOCATION}/user_{request.user.id}/{uuid.uuid4().hex}.{ext}"
+    url = s3_client().generate_presigned_url(
+        ClientMethod="put_object",
+        Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": key, "ContentType": content_type},
+        ExpiresIn=300,
+    )
+    # keep the last few issued keys (several tabs or retries)
+    request.session[SESSION_UPLOAD_KEYS] = request.session.get(SESSION_UPLOAD_KEYS, [])[-9:] + [key]
+    return JsonResponse({"url": url, "key": key, "contentType": content_type})

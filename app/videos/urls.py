@@ -11,7 +11,7 @@ urlpatterns = [
     ),
     path(
         "courses/<int:pk>/section/<int:section_pk>/signed-url/",
-        video_views.SignedURLView.as_view(),
+        video_views.signed_url,
         name="signed_url",
     ),
     path(

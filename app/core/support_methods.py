@@ -115,6 +115,26 @@ def user_directory_path_not_random(instance, filename):
 #
 #     return url
 
+def s3_client():
+    """
+    S3 client for the app's file storage (DigitalOcean Spaces in production, the
+    local SeaweedFS in development).
+
+    Uses the same settings as django-storages (endpoint, region, signature
+    version). Without the endpoint, boto3 talks to AWS S3 instead.
+    """
+    return boto3.client(
+        "s3",
+        endpoint_url=getattr(settings, "AWS_S3_ENDPOINT_URL", None) or None,
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        config=Config(
+            region_name=getattr(settings, "AWS_S3_REGION_NAME", None) or None,
+            signature_version=getattr(settings, "AWS_S3_SIGNATURE_VERSION", None) or "s3v4",
+        ),
+    )
+
+
 def create_presigned_url(bucket_name, object_name, expiration=3600):
     """Generate a presigned URL to share an S3 object
 
@@ -123,48 +143,21 @@ def create_presigned_url(bucket_name, object_name, expiration=3600):
     :param expiration: Time in seconds for the presigned URL to remain valid
     :return: Presigned URL as string. If error, returns None.
     """
-
-    # Initialize a session using Amazon S3
-    s3_client = boto3.client(
-        's3',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        config=Config(
-            region_name=settings.AWS_S3_REGION_NAME,
-            signature_version=settings.AWS_S3_SIGNATURE_VERSION
-        ),
-    )
-
-    # Generate a presigned URL for the S3 object
     try:
-        response = s3_client.generate_presigned_url('get_object',
-                                                    Params={'Bucket': bucket_name,
-                                                            'Key': object_name},
-                                                    ExpiresIn=expiration)
+        return s3_client().generate_presigned_url(
+            "get_object",
+            Params={"Bucket": bucket_name, "Key": object_name},
+            ExpiresIn=expiration,
+        )
     except ClientError as e:
         logging.error(e)
         return None
 
-    # The response contains the presigned URL
-    return response
-
 
 def delete_file_from_s3(bucket_name, file_key):
-    # Initialize a session using Amazon S3
-    s3_client = boto3.client(
-        's3',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        config=Config(
-            region_name=settings.AWS_S3_REGION_NAME,
-            signature_version=settings.AWS_S3_SIGNATURE_VERSION
-        ),
-    )
-
     try:
-        # Use the delete_object method to delete the file
-        response = s3_client.delete_object(Bucket=bucket_name, Key=file_key)
-        print(f"File {file_key} deleted successfully from bucket {bucket_name}.")
+        response = s3_client().delete_object(Bucket=bucket_name, Key=file_key)
+        logging.info("File %s deleted from bucket %s.", file_key, bucket_name)
         return response
     except Exception as e:
-        print(f"Error deleting file {file_key}: {e}")
+        logging.error("Error deleting file %s: %s", file_key, e)
