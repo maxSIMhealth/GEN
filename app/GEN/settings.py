@@ -100,7 +100,6 @@ INSTALLED_APPS = [
     "import_export",
     # "sri",
     "rosetta",
-    "maintenance_mode",
     "tinymce",
     "storages",
     "django_tables2",
@@ -141,7 +140,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "debug_toolbar.middleware.DebugToolbarMiddleware",
-    "maintenance_mode.middleware.MaintenanceModeMiddleware",
 ]
 
 # Provide a lists of languages which your site supports.
@@ -349,8 +347,14 @@ else:
 # E-mail backend
 #
 
-EMAIL_BACKEND = "sendgrid_backend.SendgridBackend"
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
+# Local development without a SendGrid key: print emails (sign-up confirmation,
+# password reset, ...) to the app log instead of failing. The SendGrid backend
+# needs a valid key even in sandbox mode. Production (DEBUG=False) always uses SendGrid.
+if DEBUG and not SENDGRID_API_KEY:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "sendgrid_backend.SendgridBackend"
 SENDGRID_TRACK_EMAIL_OPENS = True
 SENDGRID_TRACK_CLICKS_HTML = False
 SENDGRID_TRACK_CLICKS_PLAIN = False
@@ -359,42 +363,6 @@ SENDGRID_SANDBOX_MODE_IN_DEBUG = DEBUG
 # echo to stdout or any other file-like object that is passed
 # to the backend via the stream kwarg.
 SENDGRID_ECHO_TO_STDOUT = DEBUG
-
-#
-# Maintenance mode settings
-#
-
-# complete list available at
-# https://github.com/fabiocaccamo/django-maintenance-mode#configuration-optional
-
-# if True the maintenance-mode will be activated
-MAINTENANCE_MODE = None
-
-# by default, a file named "maintenance_mode_state.txt" will be created in the settings.py directory
-# you can customize the state file path in case the default one is not writable
-if not DEBUG:
-    MAINTENANCE_MODE_STATE_FILE_PATH = "GEN_maintenance_mode_state.txt"
-
-# by default, to get/set the state value a local file backend is used
-# if you want to use the db or cache, you can create a custom backend
-# custom backends must extend 'maintenance_mode.backends.AbstractStateBackend' class
-# and implement get_value(self) and set_value(self, val) methods
-# MAINTENANCE_MODE_STATE_BACKEND = "maintenance_mode.backends.LocalFileBackend"
-# alternatively it is possible to use the default storage backend
-MAINTENANCE_MODE_STATE_BACKEND = "maintenance_mode.backends.DefaultStorageBackend"
-
-# if True admin site will not be affected by the maintenance-mode page
-MAINTENANCE_MODE_IGNORE_ADMIN_SITE = True
-
-# if True the staff will not see the maintenance-mode page
-MAINTENANCE_MODE_IGNORE_STAFF = False
-
-# if True the superuser will not see the maintenance-mode page
-MAINTENANCE_MODE_IGNORE_SUPERUSER = False
-
-# if True the maintenance mode will not return 503 response while running tests
-# useful for running tests while maintenance mode is on, before opening the site to public use
-MAINTENANCE_MODE_IGNORE_TESTS = False
 
 #
 # Debug toolbar settings
@@ -446,7 +414,7 @@ logging.config.dictConfig(
 # https://django-allauth.readthedocs.io/en/latest/configuration.html
 USE_SOCIAL_AUTH = os.getenv("USE_SOCIAL_AUTH", "False") == "True"
 USE_SOCIAL_AUTH_ONLY = os.getenv("USE_SOCIAL_AUTH_ONLY", "False") == "True"
-SOCIAL_AUTH_PROVIDERS = os.getenv("SOCIAL_AUTH_PROVIDERS").split(",")
+SOCIAL_AUTH_PROVIDERS = [p for p in os.getenv("SOCIAL_AUTH_PROVIDERS", "").split(",") if p]
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.CustomSocialAccountAdapter"
 # SOCIALACCOUNT_PROVIDERS = ast.literal_eval(os.getenv("SOCIAL_AUTH"))
 SOCIALACCOUNT_PROVIDERS = {
@@ -522,7 +490,7 @@ SCORM_CLOUD_SECRET_KEY = os.getenv("SCORM_CLOUD_SECRET_KEY")
 # GEN Settings
 #
 INSTANCE_NAME = os.getenv("GEN_INSTANCE_NAME")
-SUPPORT_EMAILS = os.getenv("SUPPORT_EMAILS").split(",")
+SUPPORT_EMAILS = [e for e in os.getenv("SUPPORT_EMAILS", "").split(",") if e]
 
 USE_EMAIL_DOMAINS_WHITELIST = (
     os.getenv("USE_EMAIL_DOMAINS_WHITELIST", "False") == "True"

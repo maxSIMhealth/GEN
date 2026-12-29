@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "gen-dev",
+      "credentials": [
+        {
+          "accessKey": "gen-dev-access-key",
+          "secretKey": "gen-dev-secret-key"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
