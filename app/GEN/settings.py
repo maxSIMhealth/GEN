@@ -142,6 +142,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -427,6 +428,10 @@ USE_SOCIAL_AUTH = os.getenv("USE_SOCIAL_AUTH", "False") == "True"
 USE_SOCIAL_AUTH_ONLY = os.getenv("USE_SOCIAL_AUTH_ONLY", "False") == "True"
 SOCIAL_AUTH_PROVIDERS = [p for p in os.getenv("SOCIAL_AUTH_PROVIDERS", "").split(",") if p]
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.CustomSocialAccountAdapter"
+# A social login whose (verified) email matches an existing account signs into
+# that account and links the social account to it.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # SOCIALACCOUNT_PROVIDERS = ast.literal_eval(os.getenv("SOCIAL_AUTH"))
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
@@ -447,16 +452,16 @@ SOCIALACCOUNT_PROVIDERS = {
     },
 }
 
-ACCOUNT_EMAIL_REQUIRED = True
-SOCIALACCOUNT_QUERY_EMAIL = ACCOUNT_EMAIL_REQUIRED
-SOCIALACCOUNT_EMAIL_REQUIRED = ACCOUNT_EMAIL_REQUIRED
+# Log in with email (no usernames); email required at sign-up and verified.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+SOCIALACCOUNT_QUERY_EMAIL = True
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 1
-ACCOUNT_AUTHENTICATION_METHOD = "email"
-ACCOUNT_USERNAME_REQUIRED = False
 ACCOUNT_UNIQUE_EMAIL = True
-ACCOUNT_LOGIN_ATTEMPTS_LIMIT = 5
-ACCOUNT_LOGIN_ATTEMPTS_TIMEOUT = 86400  # 1 day in seconds
+# Failed logins: 5 per account per day (as before with ACCOUNT_LOGIN_ATTEMPTS_*),
+# plus a per-IP limit that doesn't lock out a whole campus behind one NAT.
+ACCOUNT_RATE_LIMITS = {"login_failed": "20/m/ip,5/1d/key"}
 ACCOUNT_FORMS = {"signup": "accounts.forms.SignUpForm"}
 
 #

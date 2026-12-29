@@ -60,11 +60,30 @@ class AccountFlowTests(TestCase):
 
         user = User.objects.get(email="new-user@example.com")
         self.assertTrue(user.emailaddress_set.get(email="new-user@example.com").verified)
+        self.assertEqual((user.first_name, user.last_name), ("Dev", "Tester"))
+        self.assertEqual(user.username, f"user_{user.pk}")
+        self.assertEqual(user.profile.institution, "Local")
 
         self.client.logout()
         response = self.client.post("/accounts/login/", {"login": "new-user@example.com", "password": PASSWORD})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get("/home/").status_code, 200)
+
+    def test_signup_with_registered_email_creates_no_account(self):
+        User.objects.create_user("existing", "taken@example.com", PASSWORD)
+        response = self.client.post(
+            "/accounts/signup/",
+            {
+                "first_name": "Other",
+                "last_name": "Person",
+                "email": "taken@example.com",
+                "institution": "Local",
+                "password1": PASSWORD,
+                "password2": PASSWORD,
+            },
+        )
+        self.assertIn(response.status_code, (200, 302))
+        self.assertEqual(User.objects.filter(email__iexact="taken@example.com").count(), 1)
 
     def test_password_reset_sends_email(self):
         user = User.objects.create_user("reset-me", "reset-me@example.com", PASSWORD)
@@ -73,6 +92,54 @@ class AccountFlowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("/accounts/password/reset/key/", mail.outbox[0].body)
+
+
+class SocialLoginButtonsTests(TestCase):
+    """The social sign-in buttons render for the configured providers."""
+
+    def test_provider_buttons_link_to_allauth_login(self):
+        from allauth.socialaccount.models import SocialApp
+
+        from django.contrib.sites.models import Site
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+
+        for provider in ("google", "microsoft"):
+            app = SocialApp.objects.create(provider=provider, name=provider, client_id="test-id", secret="test-secret")
+            app.sites.add(Site.objects.get_current())
+        request = RequestFactory().get("/")
+        html = render_to_string(
+            "socialaccount/snippets/provider_list_buttons.html", {"process": "login"}, request=request
+        )
+        self.assertIn("/accounts/google/login/", html)
+        self.assertIn("/accounts/microsoft/login/", html)
+
+
+class SocialAdapterDomainTests(TestCase):
+    """With the allow-list on, social sign-in from other email domains is refused."""
+
+    def _pre_social_login(self, email):
+        from types import SimpleNamespace
+
+        from accounts.adapter import CustomSocialAccountAdapter
+
+        from django.test import RequestFactory
+
+        request = RequestFactory().get("/")
+        sociallogin = SimpleNamespace(user=User(email=email))
+        CustomSocialAccountAdapter(request).pre_social_login(request, sociallogin)
+
+    def test_allow_list(self):
+        from allauth.exceptions import ImmediateHttpResponse
+
+        from django.test import override_settings
+
+        with override_settings(USE_EMAIL_DOMAINS_WHITELIST=True, VALID_EMAIL_DOMAINS=["example.org"]):
+            self._pre_social_login("someone@Example.org")  # allowed (case-insensitive)
+            with self.assertRaises(ImmediateHttpResponse):
+                self._pre_social_login("someone@elsewhere.com")
+            with self.assertRaises(ImmediateHttpResponse):
+                self._pre_social_login("")
 
 
 class CoursePagesTests(TestCase):
