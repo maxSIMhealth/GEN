@@ -28,7 +28,10 @@ def assert_attack_neutralised(test, html):
 
 
 class LearnerHtmlTests(TestCase):
-    """The two places where learners write HTML that other users see."""
+    """
+    HTML written outside the admin that other users see: discussion
+    descriptions (course editors) and video descriptions (learners).
+    """
 
     @classmethod
     def setUpTestData(cls):
@@ -37,6 +40,9 @@ class LearnerHtmlTests(TestCase):
         cls.course = Course.objects.create(name="HTML course", code="HTML1", author=cls.author)
         cls.course.members.add(cls.learner)
         cls.course.learners.add(cls.learner)
+        cls.editor = User.objects.create_user("editor", "editor@example.com", PASSWORD)
+        cls.course.members.add(cls.editor)
+        cls.course.editors.add(cls.editor)
 
     def setUp(self):
         self.client.force_login(self.learner)
@@ -53,7 +59,8 @@ class LearnerHtmlTests(TestCase):
         from discussions.models import Discussion
 
         section = self._section("D")
-        self.client.get(f"/courses/{self.course.pk}/")
+        # only course editors create discussions; the learner then reads it
+        self.client.force_login(self.editor)
         response = self.client.post(
             f"/courses/{self.course.pk}/section/{section.pk}/discussion/new/",
             {"name": "Hello", "description": ATTACK, "submit": "Submit"},
@@ -61,6 +68,7 @@ class LearnerHtmlTests(TestCase):
         self.assertEqual(response.status_code, 302)
         discussion = Discussion.objects.get(name="Hello")
 
+        self.client.force_login(self.learner)
         for url in (
             f"/courses/{self.course.pk}/section/{section.pk}/",
             f"/courses/{self.course.pk}/section/{section.pk}/discussion/{discussion.pk}/",
