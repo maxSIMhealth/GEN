@@ -40,6 +40,24 @@ def requirement_fulfilled(user, item):
     return fulfilled
 
 
+def ensure_status_records(user, course):
+    """
+    Create the learner's Status records for the course and for every published
+    section they can see, if they don't exist yet. Completion is judged against
+    these records, so they must exist before a section or the course is marked.
+    """
+    from core.support_methods import filter_by_access_restriction
+
+    from .models import Status
+
+    sections = filter_by_access_restriction(
+        course, course.sections.filter(published=True), user
+    )
+    for section in sections:
+        Status.objects.get_or_create(learner=user, course=course, section=section)
+    Status.objects.get_or_create(learner=user, course=course, section=None)
+
+
 def mark_section_completed(request, section):
     """
     Marks specified section status object as completed.
@@ -54,7 +72,10 @@ def mark_section_completed(request, section):
 
     from .models import Status
 
-    section_status = Status.objects.get(learner=request.user, section=section)
+    ensure_status_records(request.user, section.course)
+    section_status, _created = Status.objects.get_or_create(
+        learner=request.user, course=section.course, section=section
+    )
     if not section_status.completed:
         section_status.completed = True
         section_status.save()
@@ -81,6 +102,8 @@ def review_course_status(request, course, force: bool = False) -> bool:
     # custom_completion_message = _(f"Congratulations, you have completed this {course_type}.")
 
     course_completed = False
+
+    ensure_status_records(request.user, course)
 
     # get all course sections status objects
     status_objects = Status.objects.filter(learner=request.user, course=course)

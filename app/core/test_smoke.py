@@ -173,9 +173,7 @@ class CoursePagesTests(TestCase):
         self.assertEqual(self.client.get(f"/courses/{self.course.pk}/").status_code, 200)
 
     def test_section_pages(self):
-        # The course page creates the learner's completion records; opening a
-        # section directly before that currently fails (pre-existing bug).
-        self.client.get(f"/courses/{self.course.pk}/")
+        # opened by link, without visiting the course page first (see courses.test_progress)
         for section_type, section in self.sections.items():
             with self.subTest(section_type=section_type):
                 response = self.client.get(f"/courses/{self.course.pk}/section/{section.pk}/")
