@@ -93,6 +93,9 @@ jobs:
           subject-name: ${{ steps.names.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+          # Storage records are for GitHub's organization "linked artifacts" inventory,
+          # which GEN doesn't use; the attestation itself is still pushed with the image.
+          create-storage-record: false
 
       - name: Summary
         env:
