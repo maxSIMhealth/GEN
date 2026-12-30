@@ -54,8 +54,13 @@ On every start, the `gen` service sets up the local bucket, runs `migrate` and u
   ```
   The superuser created with `createsuperuser` does not need email confirmation.
 - **Reset everything** (database and files): `docker compose down -v`.
+- **Tests**: `docker compose exec gen python manage.py test --noinput`. Tests use a separate test database, so your data is untouched. For coverage, install the test tools once per container (`docker compose exec gen pip install --require-hashes --no-deps -r requirements-test.txt`), then:
+  ```sh
+  docker compose exec gen python -m coverage run manage.py test --noinput
+  docker compose exec gen python -m coverage report    # fails below fail_under in app/.coveragerc, as CI does
+  ```
 - All ports are bound to `127.0.0.1`. `config/*.env` files are git-ignored except `config/example.env`.
-- Dependencies: edit `app/requirements.in`, then regenerate the hash-pinned `app/requirements.txt` with the command in its header.
+- Dependencies: edit `app/requirements.in` (test-only tools: `app/requirements-test.in`), then regenerate the hash-pinned `.txt` file with the command in its header.
 
 # Publications
 

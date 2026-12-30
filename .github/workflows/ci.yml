@@ -44,7 +44,8 @@ jobs:
         #   released; GEN doesn't use ImageMath.
         run: >
           uvx --from "pip-audit==2.10.1" pip-audit
-          --requirement app/requirements.txt --require-hashes --no-deps --disable-pip
+          --requirement app/requirements.txt --requirement app/requirements-test.txt
+          --require-hashes --no-deps --disable-pip
           --progress-spinner off
           --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
@@ -78,8 +79,19 @@ jobs:
             -e CSRF_TRUSTED_ORIGINS=https://gen.example.org \
             -e DJANGO_SECRET_KEY=ci-only-$(openssl rand -hex 32) \
             gen python manage.py check --deploy --fail-level WARNING
+      - name: Install test tools
+        # hash-checked, from app/requirements-test.txt; not in the production image
+        run: docker compose exec -T gen pip install --no-cache-dir --require-hashes --no-deps -r requirements-test.txt
       - name: Tests
-        run: docker compose exec -T gen python manage.py test core videos --noinput
+        run: docker compose exec -T gen python -m coverage run manage.py test --noinput
+      - name: Coverage
+        # The table goes to the run's summary page; the minimum is fail_under in app/.coveragerc
+        run: |
+          {
+            echo "### Test coverage"
+            docker compose exec -T gen python -m coverage report --format=markdown --fail-under=0
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker compose exec -T gen python -m coverage report
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color
