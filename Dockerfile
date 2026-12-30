@@ -5,8 +5,8 @@ FROM python:3.12-alpine3.24 AS builder
 LABEL maintainer="andrei.torres@ontariotechu.net"
 
 # These two environment variables prevent __pycache__/ files.
-ENV PYTHONUNBUFFERED 1
-ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
 
 # Define GEN's home directory
 # If you change this value you will also need to update nginx default.conf
@@ -63,8 +63,8 @@ RUN install -d -o gen -g gen $GEN_HOME/static
 WORKDIR $GEN_HOME/app
 
 # Add virtualenv to path
-ENV VIRTUAL_ENV /env
-ENV PATH /env/bin:$PATH
+ENV VIRTUAL_ENV=/env
+ENV PATH=/env/bin:$PATH
 
 # Create volumes
 # VOLUME [ "/gen/static", "/gen/media" ]
@@ -75,4 +75,6 @@ ENV PATH /env/bin:$PATH
 # Set communication port
 EXPOSE 8000
 
-CMD gunicorn GEN.asgi:application --bind :8000 --workers $GUNICORN_WORKERS --worker-class uvicorn_worker.UvicornWorker --worker-tmp-dir /dev/shm --timeout $GUNICORN_TIMEOUT --log-level $GUNICORN_LOGLEVEL
+# A shell expands the GUNICORN_* variables; exec makes gunicorn PID 1 so it gets
+# the platform's stop signal and shuts down gracefully.
+CMD ["sh", "-c", "exec gunicorn GEN.asgi:application --bind :8000 --workers $GUNICORN_WORKERS --worker-class uvicorn_worker.UvicornWorker --worker-tmp-dir /dev/shm --timeout $GUNICORN_TIMEOUT --log-level $GUNICORN_LOGLEVEL"]
