@@ -463,6 +463,9 @@ def generate_certificate(request, pk):
 
     if course_object.provide_certificate:
         user = request.user
+        # without records for every section, a learner who never opened the
+        # course would have nothing incomplete and pass the check below
+        ensure_status_records(user, course_object)
         sections_statuses = Status.objects.filter(learner=user, course=course_object)
         filename = f"GEN - {course_object.code} - {request.user.first_name} {request.user.last_name}.pdf"
         certificate_template = course_object.certificate_template

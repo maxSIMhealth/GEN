@@ -2,6 +2,7 @@ import uuid
 
 from GEN.settings import AWS_STORAGE_BUCKET_NAME
 from core.support_methods import create_presigned_url, s3_client
+from courses.support_methods import ensure_status_records
 from courses.models import Course, Section, User
 from discussions.models import Discussion
 
@@ -264,7 +265,8 @@ def publish_video(request, pk, section_pk, sectionitem_pk):
                             status.save()
 
                 # set section Status object as completed
-                section_status = section.status.filter(learner=user).get()
+                ensure_status_records(user, course)
+                section_status, _created = section.status.get_or_create(learner=user, course=course)
                 section_status.completed = True
                 section_status.save()
 

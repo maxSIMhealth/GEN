@@ -81,3 +81,30 @@ def make_mc_question(quiz, answers, value=1, multiple_correct_answers=False):
         for content, correct in answers
     ]
     return question, created
+
+
+def make_discussion(section, author, **extra):
+    from discussions.models import Discussion
+
+    return Discussion.objects.create(
+        name=extra.pop("name", "Discussion"),
+        description="About this",
+        author=author,
+        course=section.course,
+        section=section,
+        published=True,
+        **extra,
+    )
+
+
+def make_video(section, author, published=True):
+    from videos.models import VideoFile
+
+    return VideoFile.objects.create(
+        name="Video",
+        internal_name="video",
+        author=author,
+        course=section.course,
+        section=section,
+        published=published,
+    )

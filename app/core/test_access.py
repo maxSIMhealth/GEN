@@ -7,38 +7,17 @@ a course it doesn't belong to.
 
 from core.testing import (
     make_course,
+    make_discussion,
     make_mc_question,
     make_quiz,
     make_section,
     make_user,
+    make_video,
 )
 from discussions.models import Discussion
 from videos.models import VideoFile
 
 from django.test import TestCase
-
-
-def make_discussion(section, author, **extra):
-    return Discussion.objects.create(
-        name=extra.pop("name", "Discussion"),
-        description="About this",
-        author=author,
-        course=section.course,
-        section=section,
-        published=True,
-        **extra,
-    )
-
-
-def make_video(section, author, published=True):
-    return VideoFile.objects.create(
-        name="Video",
-        internal_name="video",
-        author=author,
-        course=section.course,
-        section=section,
-        published=published,
-    )
 
 
 class AccessTestCase(TestCase):

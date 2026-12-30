@@ -1,7 +1,7 @@
 from urllib.parse import urlparse
 
 from courses.models import Course, Section
-from courses.support_methods import review_course_status
+from courses.support_methods import ensure_status_records, review_course_status
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 from GEN.decorators import check_permission, course_enrollment_check
 from GEN.support_methods import enrollment_test
 
@@ -113,7 +114,10 @@ def discussion_comments(request, pk, section_pk, sectionitem_pk):
 
 
 def update_discussion_section_status(request, section):
-    section_status = section.status.filter(learner=request.user).get()
+    ensure_status_records(request.user, section.course)
+    section_status, _created = section.status.get_or_create(
+        learner=request.user, course=section.course
+    )
     if not section_status.completed:
         section_discussions = Discussion.objects.filter(section=section)
         section_discussions_participated = []
@@ -131,15 +135,20 @@ def update_discussion_section_status(request, section):
 @course_enrollment_check(enrollment_test)
 def new_discussion(request: object, pk: object, section_pk: object) -> object:
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
     discussion = Discussion.objects.all()
+
+    # the "new discussion" button is only shown to course editors
+    if not (request.user in course.editors.all() or request.user.is_superuser):
+        raise PermissionDenied()
 
     if request.method == "POST":
         form = NewDiscussionForm(course, request.POST)
-        # if "Cancel" in request.POST["submit"]:
-        #     pass
-        if "submit" in request.POST and form.is_valid():
-            discussion = Discussion.objects.create(
+        if "submit" not in request.POST:
+            # cancelled
+            return redirect("section", pk=course.pk, section_pk=section.pk)
+        if form.is_valid():
+            Discussion.objects.create(
                 course=course,
                 section=section,
                 published=True,
@@ -148,10 +157,8 @@ def new_discussion(request: object, pk: object, section_pk: object) -> object:
                 video=form.cleaned_data.get("video"),
                 author=request.user,
             )
-            discussion.save()
-
-        messages.success(request, _("Discussion board created."))
-        return redirect("section", pk=course.pk, section_pk=section.pk)
+            messages.success(request, _("Discussion board created."))
+            return redirect("section", pk=course.pk, section_pk=section.pk)
         # media_form = NewMediaForm(request.POST)
         # if form.is_valid() and media_form.is_valid():
         #     media = MediaFile.objects.create(
@@ -214,10 +221,22 @@ def edit_discussion(request, pk, section_pk, sectionitem_pk):
     )
 
 
+def get_discussion_in_course(pk, section_pk, sectionitem_pk):
+    """The discussion, if it belongs to the section and course in the URL."""
+    return get_object_or_404(
+        Discussion, pk=sectionitem_pk, section__pk=section_pk, section__course__pk=pk
+    )
+
+
 def update_discussion_vote(
-    request, sectionitem_pk, remove_vote: bool = False, add_vote: bool = False
+    request,
+    pk,
+    section_pk,
+    sectionitem_pk,
+    remove_vote: bool = False,
+    add_vote: bool = False,
 ):
-    discussion = Discussion.objects.get(pk=sectionitem_pk)
+    discussion = get_discussion_in_course(pk, section_pk, sectionitem_pk)
 
     # checking if the user is voting from the discussions list or from discussion itself
     referer_path = request.META.get("HTTP_REFERER", None)
@@ -242,14 +261,20 @@ def update_discussion_vote(
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@require_POST
 def add_discussion_vote(request, pk, section_pk, sectionitem_pk):
-    return update_discussion_vote(request, sectionitem_pk, add_vote=True)
+    return update_discussion_vote(
+        request, pk, section_pk, sectionitem_pk, add_vote=True
+    )
 
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@require_POST
 def remove_discussion_vote(request, pk, section_pk, sectionitem_pk):
-    return update_discussion_vote(request, sectionitem_pk, remove_vote=True)
+    return update_discussion_vote(
+        request, pk, section_pk, sectionitem_pk, remove_vote=True
+    )
 
 
 def update_comment_vote(
@@ -261,7 +286,8 @@ def update_comment_vote(
     remove_vote: bool = False,
     add_vote: bool = False,
 ):
-    comment = get_object_or_404(Comment, pk=comment_pk)
+    discussion = get_discussion_in_course(pk, section_pk, sectionitem_pk)
+    comment = get_object_or_404(Comment, pk=comment_pk, discussion=discussion)
     my_kwargs = dict(pk=pk, section_pk=section_pk, sectionitem_pk=sectionitem_pk)
 
     # block vote if the current user is the author
@@ -278,6 +304,7 @@ def update_comment_vote(
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@require_POST
 def add_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
     return update_comment_vote(
         request, pk, section_pk, sectionitem_pk, comment_pk, add_vote=True
@@ -286,6 +313,7 @@ def add_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@require_POST
 def remove_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
     return update_comment_vote(
         request, pk, section_pk, sectionitem_pk, comment_pk, remove_vote=True

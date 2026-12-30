@@ -25,11 +25,15 @@
                     <div class="col col-2 col-sm-2 col-md-auto col-lg-1 pl-1 pr-1 text-center">
                         {% checkvotes_discussion user.id discussion.pk as discussion_vote_status %}
                         {% if discussion_vote_status %}
-                            <a href="{% url 'discussion_remove_vote' course.pk section.pk discussion.pk %}"
-                               class="btn btn-primary" aria-label="Remove vote"><i class="fas fa-thumbs-up"></i></a>
+                            <form method="post" action="{% url 'discussion_remove_vote' course.pk section.pk discussion.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary" aria-label="Remove vote"><i class="fas fa-thumbs-up"></i></button>
+                            </form>
                         {% else %}
-                            <a href="{% url 'discussion_add_vote' course.pk section.pk discussion.pk %}"
-                               class="btn btn-outline-primary" aria-label="Add vote"><i class="far fa-thumbs-up"></i></a>
+                            <form method="post" action="{% url 'discussion_add_vote' course.pk section.pk discussion.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-primary" aria-label="Add vote"><i class="far fa-thumbs-up"></i></button>
+                            </form>
                         {% endif %}
                     </div>
                 {% else %}

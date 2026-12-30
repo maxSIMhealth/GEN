@@ -9,15 +9,16 @@
            aria-disabled="true"><i class="fas fa-thumbs-up"></i></a>
     </span>
 {% else %}
+    {# votes change data, so they are sent as POST forms rather than links #}
     {% if voted %}
-        <a href="{{ remove_vote_url }}"
-           class="btn btn-primary"
-           aria-label="Remove vote"><i class="fas fa-thumbs-up"></i>
-        </a>
+        <form method="post" action="{{ remove_vote_url }}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary" aria-label="Remove vote"><i class="fas fa-thumbs-up"></i></button>
+        </form>
     {% else %}
-        <a href="{{ add_vote_url }}"
-           class="btn btn-outline-primary"
-           aria-label="Add vote"><i class="fas fa-thumbs-up"></i>
-        </a>
+        <form method="post" action="{{ add_vote_url }}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary" aria-label="Add vote"><i class="fas fa-thumbs-up"></i></button>
+        </form>
     {% endif %}
 {% endif %}

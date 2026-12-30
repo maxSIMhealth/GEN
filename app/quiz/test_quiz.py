@@ -376,3 +376,25 @@ class ResultsAndAssessmentSectionTests(QuizTestCase):
         self.assertTrue(statuses.get(section=pre).completed)
         self.assertFalse(statuses.get(section=other_section).completed)
         self.assertFalse(statuses.get(section=None).completed)
+
+
+class ResultsExportTests(QuizTestCase):
+    def test_instructors_export_question_attempts_as_csv(self):
+        quiz = make_quiz(self.section)
+        question, (right, _) = make_mc_question(
+            quiz, [("right", True), ("wrong", False)]
+        )
+        self.submit(quiz, {f"mcquestion_{question.pk}": str(right.pk)})
+        instructor = make_user()
+        self.course.members.add(instructor)
+        self.course.instructors.add(instructor)
+        self.client.force_login(instructor)
+        response = self.client.get(self.quiz_url(quiz) + "result_list/?_export=csv")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/csv", response["Content-Type"])
+        body = (
+            b"".join(response.streaming_content)
+            if response.streaming
+            else response.content
+        )
+        self.assertIn(b"right", body)
