@@ -46,8 +46,9 @@ class CspHeaderTests(TestCase):
     def test_inline_scripts_have_nonces(self):
         offenders = []
         for path in TEMPLATES_DIR.rglob("*.html"):
-            for tag in re.findall(r"<script\b[^>]*>", path.read_text()):
-                if "src=" not in tag and "csp_nonce" not in tag and "application/json" not in tag:
+            for tag in re.findall(r"<script\b[^>]*>", path.read_text(), flags=re.IGNORECASE):
+                lowered = tag.lower()
+                if "src=" not in lowered and "csp_nonce" not in lowered and "application/json" not in lowered:
                     offenders.append(f"{path.relative_to(TEMPLATES_DIR)}: {tag}")
         self.assertEqual(offenders, [])
 
