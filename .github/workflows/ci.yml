@@ -105,7 +105,8 @@ jobs:
         with:
           image-ref: gen:ci
           scanners: vuln
-          severity: CRITICAL,HIGH
+          # Same findings as the Security tab gets, so pull requests show them first
+          severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: true
           trivyignores: .trivyignore
           format: table
@@ -116,7 +117,7 @@ jobs:
         with:
           image-ref: gen:ci
           scanners: vuln
-          severity: CRITICAL,HIGH,MEDIUM
+          severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: true
           format: sarif
           output: trivy-image.sarif

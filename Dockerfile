@@ -39,10 +39,13 @@ FROM python:3.12-alpine3.24
 RUN addgroup -S gen --gid 1000 \
     && adduser -S -G gen -h /gen --uid 1000 -D gen
 
+# The base image's own pip (/usr/local) isn't used: the app runs from /env, which
+# has its own up-to-date pip. Removing it keeps its advisories out of the image.
 RUN set -ex \
     && apk update \
     && apk add --no-cache ffmpeg libmagic gettext libpq \
-    && apk upgrade
+    && apk upgrade \
+    && python -m pip uninstall --yes pip
 
 USER gen
 

@@ -8,3 +8,11 @@
 # vulnerable module (package_index.py) isn't part of pip's copy, and pip isn't
 # used at runtime. The real setuptools in /env is 84.x (fixed since 78.1.1).
 CVE-2025-47273
+
+# setuptools CVE-2026-59890 (MANIFEST.in exclusion bypass when building an sdist)
+# and GHSA-xmj3-9gf7-h52w (Windows path escape via namespace_packages.txt).
+# Same false positive as above: reported for "setuptools 70.3.0" from pip's
+# vendor.txt. pip's copy is only pkg_resources; it doesn't build sdists, and the
+# image is Linux. The real setuptools in /env is 84.x (fixed in 83.0 / 84.1).
+CVE-2026-59890
+GHSA-xmj3-9gf7-h52w
