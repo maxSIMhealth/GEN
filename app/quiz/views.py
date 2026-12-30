@@ -401,9 +401,13 @@ def quiz_result(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
     section = get_object_or_404(Section, pk=section_pk)
     quiz = get_object_or_404(Quiz, pk=sectionitem_pk)
-    student_quiz_score = QuizScore.objects.filter(
-        student=request.user, course=course, quiz=quiz
-    ).latest("attempt_number")
+    try:
+        student_quiz_score = QuizScore.objects.filter(
+            student=request.user, course=course, quiz=quiz
+        ).latest("attempt_number")
+    except QuizScore.DoesNotExist:
+        # nothing submitted yet: there are no results to show
+        return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
 
     # check if the user is trying to directly access the result page
     # and redirects into que quiz list

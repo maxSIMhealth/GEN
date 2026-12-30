@@ -3,6 +3,7 @@ import textwrap
 
 from core.support_methods import check_is_instructor, filter_by_access_restriction
 from courses.support_methods import (
+    ensure_status_records,
     mark_section_completed,
     progress,
     review_course_status,
@@ -48,13 +49,7 @@ def course(request, pk):
     section_name = course_object.initial_section_name
 
     # create status object for course and sections, if they don't exist
-    # TODO: this should only be done on first access
-    for section in sections:
-        if section.published:
-            Status.objects.get_or_create(
-                learner=user, course=course_object, section=section
-            )
-    course_object.status.get_or_create(learner=user, course=course_object, section=None)
+    ensure_status_records(user, course_object)
 
     # progress status
     discussions_progress = progress(request.user, course_object, discussions)
@@ -381,6 +376,8 @@ def section_page(request, pk, section_pk):
     allow_submission = False
     start_date_reached = False
     end_date_passed = False
+    # a section opened straight from a link needs the course records too
+    ensure_status_records(user, course_object)
     section_status, section_status_created = Status.objects.get_or_create(
         learner=request.user, course=course_object, section=section_object
     )
