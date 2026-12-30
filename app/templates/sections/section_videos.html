@@ -30,7 +30,7 @@
         {% endcomment %}
 
         {% if section.description %}
-            <p class="text-break">{{section.description|safe|linebreaksbr}}</p>
+            <p class="text-break">{{section.description|clean_html|linebreaksbr}}</p>
         {% endif %}
 
         <div class="card mb-3 section-video">
@@ -62,7 +62,7 @@
                                     <div class="fs-5 mt-1"><a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}">{{ item.videofile.name }}</a></div>
 
                                     {% if item.videofile.description %}
-                                      <div class="item-description"><small class="text-muted">{{ item.videofile.description|safe }}</small></div>
+                                      <div class="item-description"><small class="text-muted">{{ item.videofile.description|clean_html }}</small></div>
                                     {% endif %}
 
                                     {% if item.videofile.quizzes.all and item.videofile.show_related_content %}

@@ -40,7 +40,7 @@
         data-bs-parent="#help-accordion"
       >
         <div class="accordion-body pb-0">
-          {{ object.answer|safe }}
+          {{ object.answer|clean_html }}
         </div>
       </div>
     </div>

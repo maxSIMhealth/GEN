@@ -57,7 +57,7 @@
   <button class="btn btn-warning" @click="restart">{% trans "Restart" %}</button>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   function getInitialDataGame{{ id }}() {
     let info = JSON.parse("{{ info|escapejs }}")[0].fields
     let terms = JSON.parse("{{ terms|escapejs }}")

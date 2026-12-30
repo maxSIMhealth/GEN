@@ -15,6 +15,7 @@ import json
 import logging.config
 import os
 import sys
+from urllib.parse import urlsplit
 
 from django.contrib.messages import constants as messages
 from django.utils.log import DEFAULT_LOGGING as LOGGING
@@ -89,6 +90,7 @@ INSTALLED_APPS = [
     "django.contrib.sites",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
+    "csp",
     "widget_tweaks",
     "embed_video",
     "django_bootstrap5",
@@ -143,6 +145,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "csp.middleware.CSPMiddleware",
 ]
 
 # Provide a lists of languages which your site supports.
@@ -165,6 +168,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
+            # `clean_html` (core/html_sanitizer.py) is available in every template
+            "builtins": ["core.templatetags.html_safety"],
         },
     },
 ]
@@ -187,9 +192,10 @@ AUTHENTICATION_BACKENDS = (
 
 WSGI_APPLICATION = "GEN.wsgi.application"
 
-# Unless there is a good reason for the site to serve other parts of
-# itself in a frame, set X_FRAME_OPTIONS to 'DENY'
-# django-admin-interface requires this to be set to SAMEORIGIN
+# Pages may only be framed by GEN itself. Not DENY: django-admin-interface opens
+# related-object popups ("+" next to a foreign key) as a modal that frames admin
+# pages (theme setting related_modal_active, on in production). W019 warns that
+# this isn't DENY. The CSP below sends the same rule as frame-ancestors 'self'.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 SILENCED_SYSTEM_CHECKS = ["security.W019"]
 
@@ -311,6 +317,92 @@ else:
     MEDIA_URL = "media/"
     MEDIA_ROOT = f"{GEN_HOME}/media/"
     # STATICFILES_DIRS = (os.path.join(BASE_DIR, 'core/static'),)
+
+# Origins of the storage host: static files, uploads and signed links. Both
+# addressing styles: <endpoint>/<bucket>/... and <bucket>.<endpoint host>/...
+STORAGE_ORIGINS = []
+if USE_S3 and AWS_S3_ENDPOINT_URL:
+    _endpoint = urlsplit(AWS_S3_ENDPOINT_URL)
+    STORAGE_ORIGINS = [
+        f"{_endpoint.scheme}://{_endpoint.netloc}",
+        f"{_endpoint.scheme}://{AWS_STORAGE_BUCKET_NAME}.{_endpoint.netloc}",
+    ]
+
+
+def _origins_from_env(name):
+    """Comma-separated hosts or origins; a bare host means https://host."""
+    values = [v.strip().rstrip("/") for v in os.getenv(name, "").split(",") if v.strip()]
+    return [v if "://" in v else f"https://{v}" for v in values]
+
+
+# Origins whose pages and media stored HTML may embed (iframe/video/audio), also
+# allowed as frame and media sources in the Content-Security-Policy. Add others
+# with HTML_EMBED_ORIGINS, e.g. "media.example.org,https://cdn.example.org".
+# `python manage.py check_html_content` lists embeds that would be removed.
+HTML_EMBED_ORIGINS = [
+    *STORAGE_ORIGINS,
+    "https://www.youtube.com",
+    "https://www.youtube-nocookie.com",
+    "https://player.vimeo.com",
+    *_origins_from_env("HTML_EMBED_ORIGINS"),
+]
+
+#
+# Content-Security-Policy (django-csp)
+#
+# Enforced: only the rules nothing in GEN breaks (no framing by other sites, no
+# <base> tag injection). Report-only: the policy GEN aims to enforce. Browsers
+# send its violations to /csp-report/, which logs each distinct one once an hour
+# (logger "GEN.csp"); once the logs are quiet, it can become the enforced policy.
+# Inline scripts carry nonce="{{ request.csp_nonce }}"; inline event handlers
+# (onclick=...) and javascript: links aren't allowed, so use listeners instead.
+from csp.constants import NONCE, REPORT_SAMPLE, SELF, UNSAFE_EVAL, UNSAFE_INLINE  # noqa: E402
+
+CSP_CDN_ORIGINS = [
+    "https://cdn.jsdelivr.net",  # Bootstrap, Shepherd, Vue and its plugins
+    "https://unpkg.com",  # vue-select, lodash, PDFObject
+    "https://code.jquery.com",
+    "https://use.fontawesome.com",
+    "https://ajax.googleapis.com",  # jQuery UI for modeltranslation's admin tabs
+]
+# django-modeltranslation's admin tabs load jQuery UI from this URL; its default is
+# 1.12.1 (XSS advisories CVE-2021-41182/41183/41184, fixed in 1.13) over a
+# protocol-relative URL.
+JQUERY_UI_URL = "https://ajax.googleapis.com/ajax/libs/jqueryui/1.13.3/jquery-ui.min.js"
+CONTENT_SECURITY_POLICY = {
+    "DIRECTIVES": {
+        # django-csp adds default-src 'self' unless told not to, which would block
+        # the storage host and the CDNs; the enforced policy sets no fetch rules.
+        "default-src": None,
+        "base-uri": [SELF],
+        "frame-ancestors": [SELF],
+    }
+}
+if os.getenv("CSP_REPORT_ONLY", "True") == "True":
+    CONTENT_SECURITY_POLICY_REPORT_ONLY = {
+        "DIRECTIVES": {
+            "default-src": [SELF],
+            # Vue 2 compiles in-page templates at runtime, which needs eval
+            "script-src": [SELF, NONCE, UNSAFE_EVAL, REPORT_SAMPLE, *STORAGE_ORIGINS, *CSP_CDN_ORIGINS],
+            # style="" attributes are common in templates, TinyMCE and stored content
+            "style-src": [SELF, UNSAFE_INLINE, *STORAGE_ORIGINS, *CSP_CDN_ORIGINS],
+            # Gravatar: profile pictures in the navigation bar
+            "img-src": [SELF, "data:", "blob:", "https://www.gravatar.com", "https://secure.gravatar.com", *STORAGE_ORIGINS],
+            "font-src": [SELF, "data:", *STORAGE_ORIGINS, *CSP_CDN_ORIGINS],
+            "media-src": [SELF, "blob:", *HTML_EMBED_ORIGINS],
+            "frame-src": [SELF, *HTML_EMBED_ORIGINS],
+            # PDFObject shows PDFs in <embed>
+            "object-src": [SELF, *STORAGE_ORIGINS],
+            # direct video uploads (PUT) and signed file links
+            "connect-src": [SELF, *STORAGE_ORIGINS],
+            "worker-src": [SELF, "blob:"],
+            # social login posts to GEN, which redirects to the provider
+            "form-action": [SELF, "https://accounts.google.com", "https://login.microsoftonline.com"],
+            "base-uri": [SELF],
+            "frame-ancestors": [SELF],
+            "report-uri": "/csp-report/",
+        }
+    }
 
 #
 # Login settings

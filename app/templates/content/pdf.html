@@ -3,7 +3,7 @@
 
 <div class="mt-3 mb-3 pdf-viewer">
     <div id="pdf-{{ item.id }}"></div>
-    <script>pdfViewer("{{ item.file.url }}", "{{ item.id }}")</script>
+    <script nonce="{{ request.csp_nonce }}">pdfViewer("{{ item.file.url|escapejs }}", "{{ item.id }}")</script>
 </div>
 
 <a class="btn btn-primary" href="{{ item.file.url }}">{% translate "Download PDF" %}</a>

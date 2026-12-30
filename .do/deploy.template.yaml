@@ -76,6 +76,11 @@ spec:
       scope: RUN_TIME
     - key: SUPPORT_EMAILS
       scope: RUN_TIME
+    # Optional: extra origins course content may embed (iframe/video), comma-separated.
+    # The storage host, YouTube and Vimeo are always allowed. After deploying, run
+    # `python manage.py check_html_content`: it lists embeds that would be hidden.
+    - key: HTML_EMBED_ORIGINS
+      scope: RUN_TIME
     - key: USE_EMAIL_DOMAINS_WHITELIST
       scope: RUN_TIME
       value: "True"

@@ -51,7 +51,7 @@
 
             <tr>
                 <th scope="row" class="th-small ps-3">{% trans "Description" %}</th>
-                <td class="pe-4">{{ course.description|safe }}</td>
+                <td class="pe-4">{{ course.description|clean_html }}</td>
             </tr>
             </tbody>
         </table>

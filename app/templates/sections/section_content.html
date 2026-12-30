@@ -42,7 +42,7 @@
   {% endif %}
 
   {% if section.description %}
-    <p class="text-break">{{ section.description|safe }}</p>
+    <p class="text-break">{{ section.description|clean_html }}</p>
   {% endif %}
 
   {% if section_items %}
@@ -74,15 +74,15 @@
               <nav aria-label="navigation">
                 <ul class="pagination justify-content-center mb-0">
                   <li id="pagination-navigation-previous" class="page-item disabled">
-                    <a class="page-link" href="javascript:void(0);" tabindex="-1" aria-disabled="true"
-                       onclick="previousPaginationItem()">{% trans "Previous" %}</a>
+                    <a class="page-link" href="#" tabindex="-1" aria-disabled="true"
+                       data-pagination="previous">{% trans "Previous" %}</a>
                   </li>
                   <li class="page-item disabled"><a id="pagination-navigation-position" class="page-link"
-                                                    href="javascript:void(0);" tabindex="-1"
+                                                    href="#" data-pagination="position" tabindex="-1"
                                                     aria-disabled="true">-- of --</a></li>
                   <li id="pagination-navigation-next" class="page-item">
-                    <a class="page-link" href="javascript:void(0);"
-                       onclick="nextPaginationItem()">{% trans "Next" %}</a>
+                    <a class="page-link" href="#"
+                       data-pagination="next">{% trans "Next" %}</a>
                   </li>
                 </ul>
               </nav>
@@ -119,7 +119,7 @@
   {% else %}
     <div class="card mb-3 section-text">
       <div class="card-body">
-        {{ section.content|safe }}
+        {{ section.content|clean_html }}
 
         {% include 'partials/mark_section_completed.html' %}
       </div>

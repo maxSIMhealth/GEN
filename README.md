@@ -11,6 +11,22 @@ For more information, check our pages at [www.maxsimgen.com](https://www.maxsimg
 
 Please check the [wiki](https://github.com/maxsimhealth/GEN/wiki) for specific details.
 
+## Embedded content from other hosts
+
+Course content is cleaned before it's shown, and embedded frames, video and audio are kept only when they come from the app's own storage, YouTube or Vimeo. If an instance's courses embed content hosted elsewhere (for example, Unity WebGL simulations in a separate Spaces bucket), list those origins in the `HTML_EMBED_ORIGINS` run-time variable, comma-separated:
+
+```
+HTML_EMBED_ORIGINS=https://my-content-bucket.tor1.digitaloceanspaces.com
+```
+
+Frames from other origins show up empty. To see what an instance's content embeds that isn't allowed, run this in the app's console:
+
+```bash
+python manage.py check_html_content
+```
+
+The same origins are allowed as frame and media sources in the Content-Security-Policy.
+
 # Local development
 You only need Docker (Docker Desktop or OrbStack). The local stack runs entirely on your machine, with no cloud credentials:
 

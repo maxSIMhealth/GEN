@@ -18,13 +18,13 @@
         {% if dashboard_info.description %}
           <div class="card-text">
             <h6>{% translate "Description" %}</h6>
-            {{ dashboard_info.description|safe }}
+            {{ dashboard_info.description|clean_html }}
           </div>
         {% endif %}
         {% if dashboard_info.instructions %}
           <div class="card-text">
             <h6>{% translate "Instructions" %}</h6>
-            {{ dashboard_info.instructions|safe }}
+            {{ dashboard_info.instructions|clean_html }}
           </div>
         {% endif %}
       </div>

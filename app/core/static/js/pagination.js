@@ -106,3 +106,13 @@ function toggleCheckboxes(event, action) {
   }
   event.preventDefault();
 }
+
+// Pagination controls: listeners instead of inline onclick handlers, which the
+// Content-Security-Policy doesn't allow.
+document.addEventListener("click", function (event) {
+  var control = event.target.closest("[data-pagination]");
+  if (!control) return;
+  event.preventDefault();
+  if (control.dataset.pagination === "previous") previousPaginationItem();
+  else if (control.dataset.pagination === "next") nextPaginationItem();
+});

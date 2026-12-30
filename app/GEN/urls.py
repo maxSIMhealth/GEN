@@ -15,6 +15,7 @@ Including another URLconf
 """
 from api.views import ThrottledObtainAuthToken
 from core import views as core_views
+from core.csp_report import csp_report
 
 from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
@@ -37,6 +38,11 @@ urlpatterns = [
         ),
         name="favicon",
     ),
+]
+
+# Content-Security-Policy violation reports (core/csp_report.py)
+urlpatterns += [
+    path("csp-report/", csp_report, name="csp_report"),
 ]
 
 # tiny mce
