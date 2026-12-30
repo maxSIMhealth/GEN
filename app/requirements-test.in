@@ -1,0 +1,5 @@
+# Test-only tools, installed by CI (and optionally locally) on top of
+# requirements.txt. Not installed in the production image.
+# Compile with:
+#   uv pip compile app/requirements-test.in -o app/requirements-test.txt --generate-hashes --python-version 3.12 --python-platform x86_64-unknown-linux-musl
+coverage

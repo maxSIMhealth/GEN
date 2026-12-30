@@ -1,0 +1,22 @@
+# Coverage settings for the test suite. Run from app/:
+#   python -m coverage run manage.py test --noinput && python -m coverage report
+[run]
+source = .
+# outside the code folder: in CI the mounted checkout isn't writable by the app user
+data_file = /tmp/gen.coverage
+omit =
+    */migrations/*
+    */test_*.py
+    */tests.py
+    manage.py
+    GEN/wsgi.py
+    GEN/asgi.py
+
+[report]
+# CI fails when total coverage drops below this. Raise it as tests are added;
+# never lower it to make a change pass.
+fail_under = 75
+skip_covered = True
+skip_empty = True
+sort = Cover
+precision = 1
