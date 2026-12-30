@@ -47,12 +47,19 @@ def check_permission(item_type):
 
             course_pk = kwargs["pk"]
             course_obj = get_object_or_404(Course, pk=course_pk)
+            # the section must belong to the course in the URL, and the item to the
+            # section, so access to one course can't reach another course's content
             if item_type == "section":
                 item_pk = kwargs["section_pk"]
-                item_obj = get_object_or_404(Section, pk=item_pk)
+                item_obj = get_object_or_404(Section, pk=item_pk, course=course_obj)
             else:
                 item_pk = kwargs["sectionitem_pk"]
-                item_obj = get_object_or_404(SectionItem, pk=item_pk)
+                item_obj = get_object_or_404(
+                    SectionItem,
+                    pk=item_pk,
+                    section__pk=kwargs["section_pk"],
+                    section__course=course_obj,
+                )
 
             user = request.user
 

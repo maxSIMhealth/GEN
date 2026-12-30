@@ -10,13 +10,17 @@ from courses.serializers import (
 )
 from rest_framework import generics, status
 from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from videos.models import VideoFile
+from videos.views import upload_permission_error
 
 from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext_lazy as _
 
 
 # Token login endpoint with a strict rate limit to slow down credential guessing
@@ -87,14 +91,26 @@ class SectionDetailApiView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
-        queryset = Section.objects.exclude(published=False)
+        # published sections of the course in the URL, if the user is enrolled in it
+        user = self.request.user
+        queryset = Section.objects.filter(
+            published=True, course__pk=self.kwargs["course_pk"]
+        )
+        if not user.is_superuser:
+            queryset = queryset.filter(course__in=user.member.all())
         return queryset
 
 
 class SectionItemDetailApiView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = SectionItem.objects.all()
     serializer_class = SectionItemSerializer
     permission_classes = [IsAuthorOrAdmin]
+
+    def get_queryset(self):
+        # the item must belong to the section and course in the URL
+        return SectionItem.objects.filter(
+            section__pk=self.kwargs["section_pk"],
+            section__course__pk=self.kwargs["course_pk"],
+        )
 
 
 class UploadVideoApiView(generics.ListCreateAPIView):
@@ -113,16 +129,20 @@ class UploadVideoApiView(generics.ListCreateAPIView):
         return queryset
 
     def create(self, request, *args, **kwargs):
+        # same rules as the upload page: enrolled, and allowed to upload in this section
+        course_obj = get_object_or_404(Course, pk=kwargs["course_pk"])
+        if request.user not in course_obj.members.all():
+            raise PermissionDenied(_("Access denied. User not enrolled in course."))
+        section_obj = get_object_or_404(
+            Section, pk=kwargs["section_pk"], course=course_obj
+        )
+        error = upload_permission_error(request.user, course_obj, section_obj)
+        if error:
+            raise PermissionDenied(error)
+
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # check if an upload already exists
-
-        # additional required parameter
-        course_pk = kwargs["course_pk"]
-        section_pk = kwargs["section_pk"]
-        course_obj = Course.objects.get(pk=course_pk)
-        section_obj = Section.objects.get(pk=section_pk)
         author = request.user
         name = "Video upload"
 

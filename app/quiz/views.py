@@ -396,6 +396,7 @@ def quiz_page(request, pk, section_pk, sectionitem_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@check_permission("quiz")
 def quiz_result(request, pk, section_pk, sectionitem_pk):
     # get objects
     course = get_object_or_404(Course, pk=pk)

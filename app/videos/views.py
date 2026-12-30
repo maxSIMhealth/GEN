@@ -208,8 +208,8 @@ def upload_video(request, pk, section_pk):
 @course_enrollment_check(enrollment_test)
 def publish_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    video = get_object_or_404(VideoFile, pk=sectionitem_pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
+    video = get_object_or_404(VideoFile, pk=sectionitem_pk, section=section)
     user = get_object_or_404(User, pk=request.user.pk)
 
     if video.published:
@@ -287,8 +287,8 @@ def publish_video(request, pk, section_pk, sectionitem_pk):
 @course_enrollment_check(enrollment_test)
 def unpublish_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    video = get_object_or_404(VideoFile, pk=sectionitem_pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
+    video = get_object_or_404(VideoFile, pk=sectionitem_pk, section=section)
     user = get_object_or_404(User, pk=request.user.pk)
 
     # check if user is a course instructor
@@ -330,8 +330,8 @@ def unpublish_video(request, pk, section_pk, sectionitem_pk):
 @course_enrollment_check(enrollment_test)
 def delete_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    video = get_object_or_404(VideoFile, pk=sectionitem_pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
+    video = get_object_or_404(VideoFile, pk=sectionitem_pk, section=section)
     user = get_object_or_404(User, pk=request.user.pk)
     s3_url = None
 
@@ -372,8 +372,8 @@ def delete_video(request, pk, section_pk, sectionitem_pk):
 @course_enrollment_check(enrollment_test)
 def video_player(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    video = get_object_or_404(VideoFile, pk=sectionitem_pk)
+    section = get_object_or_404(Section, pk=section_pk, course=course)
+    video = get_object_or_404(VideoFile, pk=sectionitem_pk, section=section)
     user = get_object_or_404(User, pk=request.user.pk)
     s3_url = None
 
