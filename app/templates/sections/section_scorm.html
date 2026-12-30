@@ -22,7 +22,7 @@
   {% endif %}
 
   {% if section.description %}
-    <p class="text-break">{{ section.description|safe|linebreaksbr }}</p>
+    <p class="text-break">{{ section.description|clean_html|linebreaksbr }}</p>
   {% endif %}
 
   {% if section_items.all %}
@@ -56,7 +56,7 @@
             <div class="card-body pt-2 pb-2">
               {% if item.description %}
                 <div class="item-description">
-                  <small class="text-muted">{{ item.description|safe|truncatechars_html:250 }}</small>
+                  <small class="text-muted">{{ item.description|clean_html|truncatechars_html:250 }}</small>
                 </div>
               {% endif %}
               <p class="mb-0">

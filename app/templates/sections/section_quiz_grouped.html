@@ -22,7 +22,7 @@
     {% endif %}
 
     {% if section.description %}
-        <p class="text-break">{{ section.description|safe|linebreaksbr }}</p>
+        <p class="text-break">{{ section.description|clean_html|linebreaksbr }}</p>
     {% endif %}
 
     {% regroup section_items by quiz.video.name as grouped_items %}
@@ -76,7 +76,7 @@
                                     {% endif %}
                                     {% if item.description %}
                                         <p class="mb-0">
-                                            <small class="text-muted">{{ item.description|safe|linebreaksbr }}</small>
+                                            <small class="text-muted">{{ item.description|clean_html|linebreaksbr }}</small>
                                         </p>
                                     {% endif %}
 

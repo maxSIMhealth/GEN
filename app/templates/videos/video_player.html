@@ -9,7 +9,7 @@
     <div class="card-group m-3">
         <div class="card" id="card-video-player">
             <div class="card-header">
-              <button onClick="window.history.back()" class="btn btn-primary">{% trans "Back" %}</button>
+              <button type="button" data-history-back class="btn btn-primary">{% trans "Back" %}</button>
             </div>
             <div class="card-body">
                 <div class="card-text text-center ratio ratio-16x9" id="video-player">
@@ -23,7 +23,7 @@
                 <div class="card-body">
                     <div class="card-title fs-5">{% trans "Content" %}</div>
                     <div class="card-text">
-                        <p>{{ video.content|safe }}</p>
+                        <p>{{ video.content|clean_html }}</p>
                     </div>
                 </div>
             </div>

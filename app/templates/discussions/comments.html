@@ -52,7 +52,7 @@
         <div class="card-body bg-light text-dark p-3">
             {% if discussion.description %}
               <div class="item-description">
-                {{ discussion.description|safe }}
+                {{ discussion.description|clean_html }}
               </div>
             {% endif %}
             {% if discussion.video %}

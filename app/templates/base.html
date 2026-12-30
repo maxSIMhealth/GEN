@@ -57,7 +57,7 @@
             <a class="nav-link active" href="{% url 'home' %}">{% trans "Home" %}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link active" href="#" onClick="tour.start();">{% trans "Tutorial" %}</a>
+            <a class="nav-link active" href="#" data-start-tour>{% trans "Tutorial" %}</a>
           </li>
           {#                    <li class="nav-item">#}
           {#                        <a class="nav-link active" href="{% url 'faq' %}">{% trans "FAQ" %}</a>#}
@@ -153,10 +153,22 @@
   <script src="{% static javascript_catalog_url %}"></script>
 {#  {% sri_static javascript_catalog_url %}#}
 {% endcomment %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   $(function () {
     $('[data-toggle="tooltip"]').tooltip()
   })
+  // Shared click actions (inline onclick handlers aren't allowed by the CSP):
+  // data-start-tour starts the page's guided tour (defined in its help-guide-*.js),
+  // data-history-back goes back one page.
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-start-tour]")) {
+      event.preventDefault();
+      if (typeof tour !== "undefined") tour.start();
+    } else if (event.target.closest("[data-history-back]")) {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
 </script>
 {% block javascript_bottom %}
   <script src='{% static "js/help-guide-home.js" %}' ></script>

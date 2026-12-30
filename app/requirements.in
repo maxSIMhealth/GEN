@@ -25,6 +25,8 @@ django-upload-validator>=1.1.6,<1.2
 # django-sri>=0.6.0,<0.7.0
 django-admin-interface>=0.33.4,<0.34
 django-tinymce>=4.1.0,<5
+nh3>=0.3.8,<0.4  # cleans stored HTML before display (core/html_sanitizer.py)
+django-csp>=4.0,<5  # Content-Security-Policy headers
 # django-filebrowser-no-grappelli==3.8.0
 # pyenchant==3.2.1
 gunicorn>=23.0.0

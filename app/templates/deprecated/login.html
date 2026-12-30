@@ -62,7 +62,7 @@
         {% with type=alert_message.type %}
           <div
             class="alert m-2 {% if type == "W" %} alert-warning {% elif type == "U" %} alert-danger {% elif type == "N" %} alert-primary {% endif %}">
-            {{ alert_message.content|safe }}
+            {{ alert_message.content|clean_html }}
             {% if alert_message.show_dates %}
               {% if alert_message.start_date %}
                 <p><small>{% translate "Posted on:" %} {{ alert_message.start_date }}</small></p>

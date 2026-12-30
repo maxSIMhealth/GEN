@@ -27,7 +27,7 @@
     <button class="btn btn-warning" @click="restart">{% trans "Restart" %}</button>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
     let game{{ id }} = new Vue({
         el: '#game-{{ id }}',
         delimiters: ['<%', '%>'],
