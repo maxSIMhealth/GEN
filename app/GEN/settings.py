@@ -371,6 +371,9 @@ CSP_CDN_ORIGINS = [
 JQUERY_UI_URL = "https://ajax.googleapis.com/ajax/libs/jqueryui/1.13.3/jquery-ui.min.js"
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
+        # django-csp adds default-src 'self' unless told not to, which would block
+        # the storage host and the CDNs; the enforced policy sets no fetch rules.
+        "default-src": None,
         "base-uri": [SELF],
         "frame-ancestors": [SELF],
     }

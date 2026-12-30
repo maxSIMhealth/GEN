@@ -17,7 +17,10 @@ TEMPLATES_DIR = Path(settings.BASE_DIR) / "templates"
 
 class CspHeaderTests(TestCase):
     def test_enforced_policy(self):
+        """Only the rules nothing breaks: no fetch directives such as default-src."""
         policy = self.client.get("/").headers["Content-Security-Policy"]
+        directives = sorted(part.split()[0] for part in policy.split(";") if part.strip())
+        self.assertEqual(directives, ["base-uri", "frame-ancestors"])
         self.assertIn("frame-ancestors 'self'", policy)
         self.assertIn("base-uri 'self'", policy)
 
