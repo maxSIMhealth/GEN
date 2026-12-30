@@ -186,29 +186,27 @@ def new_discussion(request: object, pk: object, section_pk: object) -> object:
     )
 
 
+@login_required
+@course_enrollment_check(enrollment_test)
+@check_permission("discussion")
 def edit_discussion(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
-    section = get_object_or_404(Section, pk=section_pk)
-    discussion = Discussion.objects.all()
+    section = get_object_or_404(Section, pk=section_pk, course=course)
+    discussion = get_object_or_404(Discussion, pk=sectionitem_pk, section=section)
+
+    # only the discussion's author may edit it (the edit link is shown only to them)
+    if discussion.author != request.user:
+        raise PermissionDenied()
 
     if request.method == "POST":
-        form = EditDiscussionForm(
-            course, request.POST, instance=get_object_or_404(discussion, pk=pk)
-        )
+        form = EditDiscussionForm(course, request.POST, instance=discussion)
         if form.is_valid():
-            Discussion.objects.filter(pk=sectionitem_pk).update(
-                course=course,
-                section=section,
-                published=True,
-                name=form.cleaned_data.get("name"),
-                description=form.cleaned_data.get("description"),
-                video=form.cleaned_data.get("video"),
-                author=request.user,
-            )
-        messages.success(request, _("Discussion board edited."))
-        return redirect("section", pk=course.pk, section_pk=section.pk)
+            # saves name, description and video; course, section and author stay
+            form.save()
+            messages.success(request, _("Discussion board edited."))
+            return redirect("section", pk=course.pk, section_pk=section.pk)
     else:
-        form = EditDiscussionForm(course, instance=get_object_or_404(discussion, pk=pk))
+        form = EditDiscussionForm(course, instance=discussion)
     return render(
         request,
         "discussions/edit_discussion.html",

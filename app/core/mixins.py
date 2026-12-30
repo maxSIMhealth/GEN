@@ -1,6 +1,7 @@
 from courses.models import Course, Section, SectionItem
 
 from django.contrib.auth.mixins import AccessMixin
+from django.shortcuts import get_object_or_404
 
 
 class BlockPeersAccessMixin(AccessMixin):
@@ -13,13 +14,15 @@ class BlockPeersAccessMixin(AccessMixin):
     def dispatch(self, request, *args, **kwargs):
         # defines objects based on type (section item, section, or course)
         if "sectionitem_pk" in kwargs:
-            restricted_object = SectionItem.objects.get(pk=kwargs["sectionitem_pk"])
+            restricted_object = get_object_or_404(
+                SectionItem, pk=kwargs["sectionitem_pk"]
+            )
             course_object = restricted_object.section.course
         elif "section_pk" in kwargs:
-            restricted_object = Section.objects.get(pk=kwargs["section_pk"])
+            restricted_object = get_object_or_404(Section, pk=kwargs["section_pk"])
             course_object = restricted_object.course
         else:
-            restricted_object = Course.objects.get(pk=kwargs["pk"])
+            restricted_object = get_object_or_404(Course, pk=kwargs["pk"])
             course_object = restricted_object
 
         # initialize empty array
@@ -35,6 +38,10 @@ class BlockPeersAccessMixin(AccessMixin):
         if not request.user.is_superuser or not request.user.is_staff:
             allow_access.append(False)
         else:
+            allow_access.append(True)
+
+        # check if user is course instructor
+        if request.user in course_object.instructors.all():
             allow_access.append(True)
 
         # check if user is course editor

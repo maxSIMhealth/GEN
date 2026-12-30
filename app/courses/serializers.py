@@ -42,6 +42,8 @@ class VideoFileSerializer(serializers.ModelSerializer):
             "published",
             "thumbnail",
         ]
+        # an upload without a file would still use up the learner's one upload
+        extra_kwargs = {"file": {"required": True, "allow_null": False}}
 
     # def validate(self, attrs):
     #     author = attrs.get("author")
