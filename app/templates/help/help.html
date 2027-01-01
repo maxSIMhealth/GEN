@@ -40,7 +40,7 @@
         data-bs-parent="#help-accordion"
       >
         <div class="accordion-body pb-0">
-          {{ object.answer|clean_html }}
+          {{ object.answer|clean_html|insert_support_emails }}
         </div>
       </div>
     </div>
