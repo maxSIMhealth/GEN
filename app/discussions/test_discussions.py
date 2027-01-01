@@ -3,11 +3,14 @@ Discussions: commenting and section completion, requirements, creating
 discussions, and votes on discussions and comments.
 """
 
+from datetime import timedelta
+
 from core.testing import make_course, make_discussion, make_section, make_user
-from courses.models import Status
+from courses.models import Section, Status
 from discussions.models import Comment, Discussion
 
 from django.test import TestCase
+from django.utils import timezone
 
 
 class DiscussionTestCase(TestCase):
@@ -174,3 +177,68 @@ class VoteTests(DiscussionTestCase):
         url = self.discussion_url() + f"comment/{other_comment.pk}/vote/add/"
         self.assertEqual(self.post(url).status_code, 404)
         self.assertFalse(other_comment.votes.exists(self.learner.pk))
+
+
+class ClosedSectionTests(DiscussionTestCase):
+    """Issue #185: a section outside its start and end dates is closed to learners."""
+
+    def setUp(self):
+        self.client.force_login(self.learner)
+        self.comment = Comment.objects.create(
+            discussion=self.discussion, author=self.peer, message="Hi"
+        )
+
+    def set_dates(self, start=None, end=None):
+        now = timezone.now()
+        Section.objects.filter(pk=self.section.pk).update(
+            start_date=now + start if start is not None else None,
+            end_date=now + end if end is not None else None,
+        )
+
+    def close_section(self):
+        self.set_dates(end=-timedelta(days=1))
+
+    def test_discussion_page_sends_learners_to_the_section(self):
+        self.close_section()
+        response = self.client.get(self.discussion_url(), follow=True)
+        self.assertRedirects(response, self.section_url())
+        self.assertContains(response, "This section is closed")
+
+    def test_no_comments_after_the_end_date(self):
+        self.close_section()
+        self.client.post(self.discussion_url(), {"message": "Too late"})
+        self.assertFalse(Comment.objects.filter(author=self.learner).exists())
+
+    def test_no_comments_before_the_start_date(self):
+        self.set_dates(start=timedelta(days=1))
+        self.client.post(self.discussion_url(), {"message": "Too early"})
+        self.assertFalse(Comment.objects.filter(author=self.learner).exists())
+
+    def test_no_votes_in_a_closed_section(self):
+        self.close_section()
+        referer = "http://testserver" + self.discussion_url()
+        self.client.post(self.discussion_url() + "vote/add/", HTTP_REFERER=referer)
+        self.client.post(
+            self.discussion_url() + f"comment/{self.comment.pk}/vote/add/",
+            HTTP_REFERER=referer,
+        )
+        self.assertFalse(self.discussion.votes.exists(self.learner.pk))
+        self.assertFalse(self.comment.votes.exists(self.learner.pk))
+
+    def test_comments_between_the_start_and_end_dates(self):
+        self.set_dates(start=-timedelta(days=1), end=timedelta(days=1))
+        self.client.post(self.discussion_url(), {"message": "On time"})
+        self.assertTrue(Comment.objects.filter(author=self.learner).exists())
+
+    def test_instructors_still_open_a_closed_section_s_discussion(self):
+        instructor = make_user()
+        self.course.members.add(instructor)
+        self.course.instructors.add(instructor)
+        self.close_section()
+        self.client.force_login(instructor)
+        self.assertEqual(self.client.get(self.discussion_url()).status_code, 200)
+
+    def test_editors_still_open_a_closed_section_s_discussion(self):
+        self.close_section()
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(self.discussion_url()).status_code, 200)

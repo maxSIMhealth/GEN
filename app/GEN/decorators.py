@@ -4,7 +4,8 @@ from courses.models import Course, Section
 from courses.support_methods import requirement_fulfilled
 
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 
 
 def course_enrollment_check(test_func):
@@ -69,6 +70,46 @@ def check_permission(item_type):
                 return view_func(request, *args, **kwargs)
             else:
                 raise PermissionDenied("Access denied.")
+
+        return _wrapped_view
+
+    return decorator
+
+
+def section_is_closed(section):
+    """True while the section is before its start date or after its end date."""
+    now = timezone.now()
+    return bool(
+        (section.start_date and now < section.start_date)
+        or (section.end_date and now > section.end_date)
+    )
+
+
+def check_section_open():
+    """
+    Sends learners back to the section page while the section is outside its start
+    and end dates, so its items can't be used from a direct link (#185). The section
+    page explains why. Instructors, editors and staff keep access, as on that page.
+    """
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            from core.support_methods import check_is_editor, check_is_instructor
+
+            section = get_object_or_404(
+                Section, pk=kwargs["section_pk"], course__pk=kwargs["pk"]
+            )
+            user = request.user
+            manages_course = (
+                user.is_superuser
+                or user.is_staff
+                or check_is_instructor(section.course, user)
+                or check_is_editor(section.course, user)
+            )
+            if section_is_closed(section) and not manages_course:
+                return redirect("section", pk=kwargs["pk"], section_pk=section.pk)
+            return view_func(request, *args, **kwargs)
 
         return _wrapped_view
 

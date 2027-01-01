@@ -11,7 +11,11 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
-from GEN.decorators import check_permission, course_enrollment_check
+from GEN.decorators import (
+    check_permission,
+    check_section_open,
+    course_enrollment_check,
+)
 from GEN.support_methods import enrollment_test
 
 from .forms import EditDiscussionForm, NewCommentForm, NewDiscussionForm
@@ -50,6 +54,7 @@ from .support_methods import discussion_enable_check, has_participated
 @login_required
 @course_enrollment_check(enrollment_test)
 @check_permission("discussion")
+@check_section_open()
 def discussion_comments(request, pk, section_pk, sectionitem_pk):
     course_object = get_object_or_404(Course, pk=pk)
     section_object = get_object_or_404(Section, pk=section_pk)
@@ -262,6 +267,7 @@ def update_discussion_vote(
 @login_required
 @course_enrollment_check(enrollment_test)
 @require_POST
+@check_section_open()
 def add_discussion_vote(request, pk, section_pk, sectionitem_pk):
     return update_discussion_vote(
         request, pk, section_pk, sectionitem_pk, add_vote=True
@@ -271,6 +277,7 @@ def add_discussion_vote(request, pk, section_pk, sectionitem_pk):
 @login_required
 @course_enrollment_check(enrollment_test)
 @require_POST
+@check_section_open()
 def remove_discussion_vote(request, pk, section_pk, sectionitem_pk):
     return update_discussion_vote(
         request, pk, section_pk, sectionitem_pk, remove_vote=True
@@ -305,6 +312,7 @@ def update_comment_vote(
 @login_required
 @course_enrollment_check(enrollment_test)
 @require_POST
+@check_section_open()
 def add_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
     return update_comment_vote(
         request, pk, section_pk, sectionitem_pk, comment_pk, add_vote=True
@@ -314,6 +322,7 @@ def add_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
 @login_required
 @course_enrollment_check(enrollment_test)
 @require_POST
+@check_section_open()
 def remove_comment_vote(request, pk, section_pk, sectionitem_pk, comment_pk):
     return update_comment_vote(
         request, pk, section_pk, sectionitem_pk, comment_pk, remove_vote=True
