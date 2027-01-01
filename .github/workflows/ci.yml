@@ -78,6 +78,7 @@ jobs:
             -e DJANGO_ALLOWED_HOSTS=gen.example.org \
             -e CSRF_TRUSTED_ORIGINS=https://gen.example.org \
             -e DJANGO_SECRET_KEY=ci-only-$(openssl rand -hex 32) \
+            -e BREVO_API_KEY=ci-only-placeholder \
             gen python manage.py check --deploy --fail-level WARNING
       - name: Install test tools
         # hash-checked, from app/requirements-test.txt; not in the production image

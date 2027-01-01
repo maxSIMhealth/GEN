@@ -1,0 +1,18 @@
+{% extends 'base_accounts.html' %}
+
+{% load support_emails %}
+{% load i18n %}
+
+{% block head_title %}{% translate "Email not sent" %}{% endblock head_title %}
+
+{% block content %}
+    <div class="card-body bg-light text-dark">
+        <div class="card-title fs-3">{% translate "We couldn't send the email" %}</div>
+        <p>{% translate "Something went wrong while sending an email for this request, such as a sign-up confirmation or a password reset. Please try again in a few minutes." %}</p>
+        <p>{% translate "If you were creating an account, it has been created: signing in later will send you a new confirmation email." %}</p>
+        <div class="alert alert-info mt-3 mb-0">
+            {% blocktranslate %}If this keeps happening, contact us at{% endblocktranslate %}
+            {% support_emails %}
+        </div>
+    </div>
+{% endblock content %}
