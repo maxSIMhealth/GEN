@@ -240,6 +240,15 @@ class AssessmentTests(QuizTestCase):
             Status.objects.get(learner=self.learner, section=self.section).completed
         )
 
+    def test_unpublished_quizzes_dont_block_section_completion(self):
+        # issue #524
+        quiz = make_quiz(self.section)
+        make_mc_question(quiz, [("right", True)])
+        draft = make_quiz(self.section, published=False)
+        make_mc_question(draft, [("right", True)])
+        self.submit(quiz, {})
+        self.assertTrue(self.section_completed())
+
 
 class AttemptLimitTests(QuizTestCase):
     def test_a_single_attempt_quiz_cannot_be_taken_twice(self):
@@ -358,6 +367,26 @@ class ResultsAndAssessmentSectionTests(QuizTestCase):
         statuses = Status.objects.filter(learner=self.learner, course=self.course)
         self.assertTrue(statuses.get(section=other_section).completed)
         self.assertTrue(statuses.get(section=None).completed)
+
+    def test_unpublished_quizzes_dont_count_in_a_pre_assessment(self):
+        # issue #524
+        other_section = make_section(self.course)
+        pre = make_section(self.course, section_type="Q", pre_assessment=True)
+        quiz = make_quiz(pre, assessment_method="MP", assessment_min_percentage=100)
+        question, (right, _) = make_mc_question(
+            quiz, [("right", True), ("wrong", False)]
+        )
+        make_quiz(pre, published=False)
+        url = f"/courses/{self.course.pk}/section/{pre.pk}/quiz/{quiz.pk}/"
+        self.client.get(url)
+        self.client.post(
+            url,
+            {"csrfmiddlewaretoken": "x", f"mcquestion_{question.pk}": str(right.pk)},
+        )
+        statuses = Status.objects.filter(learner=self.learner, course=self.course)
+        self.assertTrue(statuses.get(section=other_section).completed)
+        response = self.client.get(url + "result/")
+        self.assertEqual(response.context["assessment_status"], "Complete")
 
     def test_failing_a_pre_assessment_completes_only_that_section(self):
         other_section = make_section(self.course)

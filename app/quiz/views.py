@@ -248,7 +248,10 @@ def quiz_evaluate_completion(request, section):
     # get all section quiz scores, excluding ones that the user is the author/owner
     # check if all are marked as completed
     # if yes, mark section as completed
-    section_quizzes = section.section_items.exclude(author=request.user)
+    # unpublished quizzes can't be taken, so they don't count (#524)
+    section_quizzes = section.section_items.filter(published=True).exclude(
+        author=request.user
+    )
     # completed = passed assessment (if assessment method is enabled)
     section_quizzes_completed = []
 
@@ -478,9 +481,10 @@ def check_pre_and_final_assessments(request, section):
     if section.pre_assessment or section.final_assessment:
         # query used to obtain list QuizScores that are part of the current section,
         # and them get their 'completed' values as a list
-        quiz_count = section.section_items.count()
+        section_quizzes = section.section_items.filter(published=True)
+        quiz_count = section_quizzes.count()
         quiz_scores = QuizScore.objects.filter(
-            student=request.user, quiz__in=section.section_items.values("pk")
+            student=request.user, quiz__in=section_quizzes.values("pk")
         ).values_list("completed", flat=True)
 
         if len(quiz_scores) == quiz_count:
