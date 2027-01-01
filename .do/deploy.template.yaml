@@ -112,8 +112,11 @@ spec:
     - key: SCORM_CLOUD_SECRET_KEY
       scope: RUN_TIME
       type: SECRET
-    - key: SENDGRID_API_KEY
-      scope: RUN_AND_BUILD_TIME
+    # Email through Brevo: a v3 API key restricted to transactional email.
+    # Deactivate Brevo's IP blocking for API keys (App Platform's outgoing IPs
+    # change).
+    - key: BREVO_API_KEY
+      scope: RUN_TIME
       type: SECRET
     http_port: 8000
     # Built by .github/workflows/release-image.yml for each release:

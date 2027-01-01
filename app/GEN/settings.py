@@ -21,6 +21,8 @@ from django.contrib.messages import constants as messages
 from django.utils.log import DEFAULT_LOGGING as LOGGING
 from django.utils.translation import gettext_lazy as _
 
+from GEN.email_config import email_settings
+
 # import ast
 
 
@@ -146,6 +148,8 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "csp.middleware.CSPMiddleware",
+    # Last, so pages it renders still get the CSP header and nonce.
+    "core.middleware.EmailDeliveryErrorMiddleware",
 ]
 
 # Provide a lists of languages which your site supports.
@@ -443,22 +447,16 @@ else:
 # E-mail backend
 #
 
-SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
-# Local development without a SendGrid key: print emails (sign-up confirmation,
-# password reset, ...) to the app log instead of failing. The SendGrid backend
-# needs a valid key even in sandbox mode. Production (DEBUG=False) always uses SendGrid.
-if DEBUG and not SENDGRID_API_KEY:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-else:
-    EMAIL_BACKEND = "sendgrid_backend.SendgridBackend"
-SENDGRID_TRACK_EMAIL_OPENS = True
-SENDGRID_TRACK_CLICKS_HTML = False
-SENDGRID_TRACK_CLICKS_PLAIN = False
-# Toggle sandbox mode (when running in DEBUG mode)
-SENDGRID_SANDBOX_MODE_IN_DEBUG = DEBUG
-# echo to stdout or any other file-like object that is passed
-# to the backend via the stream kwarg.
-SENDGRID_ECHO_TO_STDOUT = DEBUG
+# Sent through Brevo (django-anymail) with BREVO_API_KEY. With DEBUG, emails are
+# printed to the app log instead (sign-up confirmations, password resets, ...)
+# unless EMAIL_DELIVERY_IN_DEBUG=True. See GEN/email_config.py.
+_email = email_settings(
+    debug=DEBUG,
+    brevo_api_key=os.getenv("BREVO_API_KEY"),
+    deliver_in_debug=os.getenv("EMAIL_DELIVERY_IN_DEBUG", "False") == "True",
+)
+EMAIL_BACKEND = _email["EMAIL_BACKEND"]
+ANYMAIL = _email["ANYMAIL"]
 
 #
 # Debug toolbar settings

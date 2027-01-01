@@ -27,6 +27,15 @@ python manage.py check_html_content
 
 The same origins are allowed as frame and media sources in the Content-Security-Policy.
 
+## Email
+
+GEN sends email (sign-up confirmations, password resets, notices) through [Brevo](https://www.brevo.com), with [django-anymail](https://anymail.dev). Set the `BREVO_API_KEY` run-time variable, as an encrypted secret, to a Brevo v3 API key:
+
+- **Key permissions:** restricted access, with only transactional email allowed (Read/write); everything else None.
+- **Authorized IPs:** App Platform's outgoing addresses change on redeploys, so deactivate Brevo's IP blocking for API keys (**Settings → Security → Authorized IPs**), or give the app dedicated egress IPs and authorize those.
+- **Sender:** verify the `DEFAULT_FROM_EMAIL` address, or its domain, in Brevo.
+SendGrid is no longer supported: `SENDGRID_API_KEY` is ignored. If `BREVO_API_KEY` isn't set, `python manage.py check --deploy` warns (`gen.W001`) and any page that sends an email shows a "We couldn't send the email" page. Sending errors are logged with the provider's reason.
+
 # Local development
 You only need Docker (Docker Desktop or OrbStack). The local stack runs entirely on your machine, with no cloud credentials:
 
@@ -48,7 +57,7 @@ On every start, the `gen` service sets up the local bucket, runs `migrate` and u
 - **`s3.localhost`**: the app and your browser must reach the storage under the same name, because signed file URLs include it. Chrome and Firefox resolve `*.localhost` to your machine automatically. For Safari or command-line tools, add `127.0.0.1 s3.localhost` to `/etc/hosts`.
 - **Debugging** (VS Code task `docker-compose: debug`): `docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build`, then attach to `localhost:5678` ("Python: Remote Attach"). Django's runserver starts after the debugger attaches.
 - **Using a real bucket instead**: put its settings in `config/dev-remote.env` and run `GEN_ENV_FILE=./config/dev-remote.env docker compose up`. The local bucket setup step skips any non-local endpoint.
-- **Emails are not sent locally.** With no `SENDGRID_API_KEY`, every email the app sends (sign-up confirmation, password reset, ...) is printed to the app log. To confirm a new account, copy the link from the log:
+- **Emails are not sent locally.** With `DJANGO_DEBUG=True`, every email the app sends (sign-up confirmation, password reset, ...) is printed to the app log, even if a provider key is set. This keeps a local copy of a production database from emailing real people. To send for real while debugging, set a key and `EMAIL_DELIVERY_IN_DEBUG=True`. To confirm a new account, copy the link from the log:
   ```sh
   docker compose logs gen | grep -A40 "[S]ubject:"
   ```
