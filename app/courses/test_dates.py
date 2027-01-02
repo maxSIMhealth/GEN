@@ -16,6 +16,7 @@ from core.testing import (
     make_user,
     make_video,
 )
+from courses.models import Section
 from discussions.models import Comment
 from quiz.models import QuizScore
 
@@ -308,3 +309,55 @@ class UploadDateTests(DatesTestCase):
         url = reverse("upload_video", args=[self.course.pk, self.upload_section.pk])
         response = self.client.get(url, follow=True)
         self.assertContains(response, "closed")
+
+
+class SectionAfterEndDateTests(DatesTestCase):
+    """Each section chooses whether its contents are hidden or shown disabled
+    once its end date has passed."""
+
+    def page(self):
+        response = self.client.get(self.section_url(self.quiz_section))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def set_mode(self, mode):
+        Section.objects.filter(pk=self.quiz_section.pk).update(after_end_date=mode)
+
+    def test_contents_are_hidden_by_default(self):
+        set_dates(self.quiz_section, end=PAST)
+        response = self.page()
+        self.assertEqual(list(response.context["section_items"]), [])
+        self.assertNotContains(response, self.quiz.name)
+
+    def test_disabled_contents_stay_listed_without_links(self):
+        self.set_mode(Section.AFTER_END_DATE_DISABLE)
+        set_dates(self.quiz_section, end=PAST)
+        response = self.page()
+        self.assertContains(response, self.quiz.name)
+        self.assertNotContains(response, f'href="{self.quiz_url()}"')
+        self.assertInHTML(
+            '<span class="badge rounded-pill bg-secondary">Closed</span>',
+            response.content.decode(),
+        )
+
+    def test_disabled_contents_still_block_direct_links(self):
+        self.set_mode(Section.AFTER_END_DATE_DISABLE)
+        set_dates(self.quiz_section, end=PAST)
+        self.submit_quiz()
+        self.assertFalse(self.quiz_submitted())
+
+    def test_contents_stay_hidden_before_the_start_date(self):
+        self.set_mode(Section.AFTER_END_DATE_DISABLE)
+        set_dates(self.quiz_section, start=FUTURE)
+        self.assertNotContains(self.page(), self.quiz.name)
+
+    def test_instructors_keep_links_in_a_disabled_section(self):
+        self.set_mode(Section.AFTER_END_DATE_DISABLE)
+        set_dates(self.quiz_section, end=PAST)
+        self.client.force_login(self.instructor)
+        self.assertContains(self.page(), f'href="{self.quiz_url()}"')
+
+    def test_the_setting_is_on_the_admin_section_form(self):
+        self.client.force_login(make_user(superuser=True))
+        url = reverse("admin:courses_section_change", args=[self.quiz_section.pk])
+        self.assertContains(self.client.get(url), 'name="after_end_date"')

@@ -148,6 +148,7 @@ class SectionAdmin(SortableAdminMixin, TabbedTranslationAdmin):
                     "author",
                     "start_date",
                     "end_date",
+                    "after_end_date",
                     "requirement",
                     "published",
                     "custom_completion_message",

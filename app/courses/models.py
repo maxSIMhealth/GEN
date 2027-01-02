@@ -304,6 +304,23 @@ class Section(TimeStampedModel):
     )
     start_date = models.DateTimeField(_("start date"), blank=True, null=True)
     end_date = models.DateTimeField(_("end date"), blank=True, null=True)
+    AFTER_END_DATE_HIDE = "hide"
+    AFTER_END_DATE_DISABLE = "disable"
+    AFTER_END_DATE_CHOICES = [
+        (AFTER_END_DATE_HIDE, _("Hide its contents")),
+        (AFTER_END_DATE_DISABLE, _("Show its contents as disabled")),
+    ]
+    after_end_date = models.CharField(
+        _("after the end date"),
+        max_length=10,
+        choices=AFTER_END_DATE_CHOICES,
+        default=AFTER_END_DATE_HIDE,
+        help_text=_(
+            "What learners see once the end date has passed: nothing, or the section's "
+            "items listed with a 'Closed' label but not openable. Instructors and "
+            "editors always see and can open them."
+        ),
+    )
     requirement = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,

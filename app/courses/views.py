@@ -307,14 +307,23 @@ def check_section_dates(
             end_date_passed = True
 
             if not is_instructor:
-                messages.warning(
-                    request,
-                    _(
-                        "This section is closed and its contents have been hidden or disabled because the end date has passed."
-                    ),
-                )
-                # clear out section items
-                section_items = SectionItem.objects.none()
+                if section_object.after_end_date == Section.AFTER_END_DATE_DISABLE:
+                    # items stay listed, marked closed (see the item_dates template tags)
+                    messages.warning(
+                        request,
+                        _(
+                            "This section is closed: its contents can no longer be opened because the end date has passed."
+                        ),
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        _(
+                            "This section is closed and its contents have been hidden or disabled because the end date has passed."
+                        ),
+                    )
+                    # clear out section items
+                    section_items = SectionItem.objects.none()
             else:
                 messages.info(
                     request,
