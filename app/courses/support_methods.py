@@ -413,11 +413,3 @@ def closed_reason(user, course, section, item=None):
         if status:
             return level, DATE_MESSAGES[level][status]
     return None
-
-
-def within_dates(items):
-    """The section items (a queryset) that are within their own dates."""
-    from django.utils import timezone
-
-    now = timezone.now()
-    return items.exclude(start_date__gt=now).exclude(end_date__lt=now)

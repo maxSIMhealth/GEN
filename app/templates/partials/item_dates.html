@@ -1,0 +1,19 @@
+{% load i18n humanize %}
+{% if item.start_date or item.end_date %}
+  <p class="mb-0 item-dates">
+    {% if availability.status == "not_started" %}
+      <span class="badge rounded-pill bg-secondary">{% translate "Not open yet" %}</span>
+    {% elif availability.status == "ended" %}
+      <span class="badge rounded-pill bg-secondary">{% translate "Closed" %}</span>
+    {% endif %}
+    <small class="text-muted">
+      {% if item.start_date %}
+        <strong>{% translate "Start" %}:</strong> {{ item.start_date|naturaltime }} ({{ item.start_date }} UTC)
+      {% endif %}
+      {% if item.start_date and item.end_date %}<br>{% endif %}
+      {% if item.end_date %}
+        <strong>{% translate "End" %}:</strong> {{ item.end_date|naturaltime }} ({{ item.end_date }} UTC)
+      {% endif %}
+    </small>
+  </p>
+{% endif %}

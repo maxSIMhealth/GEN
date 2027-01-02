@@ -129,26 +129,79 @@ class ClosedSectionItemTests(DatesTestCase):
 class ItemDateTests(DatesTestCase):
     """An item's own start and end dates (#111)."""
 
-    def test_closed_quiz_is_not_listed_for_learners(self):
-        set_dates(self.quiz, end=PAST)
-        self.assertNotIn(
-            self.quiz.sectionitem_ptr, self.listed_items(self.quiz_section)
+    def page(self, section):
+        response = self.client.get(self.section_url(section))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def assert_badge(self, response, text):
+        self.assertInHTML(
+            f'<span class="badge rounded-pill bg-secondary">{text}</span>',
+            response.content.decode(),
         )
 
-    def test_quiz_not_started_is_not_listed_for_learners(self):
+    def test_closed_quiz_is_listed_with_its_dates_and_no_link(self):
+        set_dates(self.quiz, start=3 * PAST, end=PAST)
+        response = self.page(self.quiz_section)
+        self.assertContains(response, self.quiz.name)
+        self.assertNotContains(response, f'href="{self.quiz_url()}"')
+        self.assertContains(response, "item-dates")
+        self.assert_badge(response, "Closed")
+
+    def test_quiz_not_started_is_listed_with_no_link(self):
         set_dates(self.quiz, start=FUTURE)
-        self.assertNotIn(
-            self.quiz.sectionitem_ptr, self.listed_items(self.quiz_section)
-        )
+        response = self.page(self.quiz_section)
+        self.assertContains(response, self.quiz.name)
+        self.assertNotContains(response, f'href="{self.quiz_url()}"')
+        self.assert_badge(response, "Not open yet")
 
-    def test_open_quiz_is_listed(self):
+    def test_open_quiz_shows_its_dates_and_link(self):
         set_dates(self.quiz, start=PAST, end=FUTURE)
-        self.assertIn(self.quiz.sectionitem_ptr, self.listed_items(self.quiz_section))
+        response = self.page(self.quiz_section)
+        self.assertContains(response, f'href="{self.quiz_url()}"')
+        self.assertContains(response, "item-dates")
 
-    def test_instructors_still_see_a_closed_quiz(self):
+    def test_instructors_keep_the_link_to_a_closed_quiz(self):
         set_dates(self.quiz, end=PAST)
         self.client.force_login(self.instructor)
-        self.assertIn(self.quiz.sectionitem_ptr, self.listed_items(self.quiz_section))
+        response = self.page(self.quiz_section)
+        self.assertContains(response, f'href="{self.quiz_url()}"')
+        self.assert_badge(response, "Closed")
+
+    def test_closed_discussion_is_listed_with_no_link(self):
+        set_dates(self.discussion, end=PAST)
+        response = self.page(self.discussion_section)
+        self.assertContains(response, self.discussion.name)
+        self.assertNotContains(response, f'href="{self.discussion_url()}"')
+        self.assert_badge(response, "Closed")
+
+    def test_closed_video_is_listed_with_no_link(self):
+        set_dates(self.video, end=PAST)
+        response = self.page(self.video_section)
+        self.assertContains(response, self.video.name)
+        self.assertNotContains(response, f'href="{self.video_url()}"')
+        self.assert_badge(response, "Closed")
+
+    def test_closed_content_item_shows_its_title_and_dates_only(self):
+        from content.models import ContentItem
+
+        section = make_section(self.course, section_type="C")
+        item = ContentItem.objects.create(
+            name="Reading",
+            description="<p>Body of the reading</p>",
+            author=self.instructor,
+            section=section,
+            published=True,
+        )
+        set_dates(item, end=PAST)
+        response = self.page(section)
+        self.assertContains(response, "Reading")
+        self.assertNotContains(response, "Body of the reading")
+        self.assert_badge(response, "Closed")
+
+    def test_section_end_date_is_shown_without_a_start_date(self):
+        set_dates(self.quiz_section, end=FUTURE)
+        self.assertContains(self.page(self.quiz_section), "<b>End: </b>")
 
     def test_closed_quiz_page_explains_why(self):
         set_dates(self.quiz, end=PAST)

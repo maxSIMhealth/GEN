@@ -10,7 +10,6 @@ from courses.support_methods import (
     mark_section_completed,
     progress,
     review_course_status,
-    within_dates,
 )
 from games.models import MoveToColumnsGroup
 from reportlab.lib.pagesizes import landscape, letter
@@ -429,7 +428,8 @@ def section_page(request, pk, section_pk):
         start_date_reached,
     )
 
-    # the course's dates close all its sections, and an item's own dates close the item
+    # the course's dates close all its sections; items outside their own dates stay
+    # listed with their dates, but can't be opened (see the item_dates template tags)
     course_closed = False
     if not is_manager:
         course_status = date_status(course_object)
@@ -437,8 +437,6 @@ def section_page(request, pk, section_pk):
             course_closed = True
             messages.warning(request, DATE_MESSAGES["course"][course_status])
             section_items = SectionItem.objects.none()
-        else:
-            section_items = within_dates(section_items)
 
     # set submission permission, items and template based on section type
     allow_submission, section_items, section_template = render_section_based_on_type(

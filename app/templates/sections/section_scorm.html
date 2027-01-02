@@ -6,9 +6,10 @@
 {% load generate_scorm_object_url %}
 {% load get_scorm_registration_details %}
 {% load support_emails %}
+{% load item_dates %}
 
 {% block content %}
-  {% if section.start_date or section.end_data %}
+  {% if section.start_date or section.end_date %}
     <ul class="list-group mb-3">
       {% if section.start_date %}
         <li class="list-group-item"><b>{% trans "Start" %}: </b>{{ section.start_date|naturaltime }}
@@ -30,6 +31,7 @@
       {% if item.published %}
         {% if item.scormpackage %}
           {% generate_scorm_object_url user item.scormpackage as launch_url %}
+          {% item_availability item user course as availability %}
           {% get_scorm_registration_details user item.scormpackage as scorm_package_details %}
   {#        scorm_package_details.activity_completion: {{ scorm_package_details.activity_completion }}<br>#}
   {#        scorm_package_details.activity_success: {{ scorm_package_details.activity_success }}<br>#}
@@ -80,10 +82,13 @@
   {#            </p>#}
             </div>
             <div class="card-footer">
-              <p class="mb-0">
-                <a class="btn btn-primary" title="SCORM Activity" href="{{ launch_url }}" target="_self"
-                   rel="noopener">{% translate "Start activity" %}</a>
-              </p>
+              {% item_dates item availability %}
+              {% if not availability.closed %}
+                <p class="mb-0">
+                  <a class="btn btn-primary" title="SCORM Activity" href="{{ launch_url }}" target="_self"
+                     rel="noopener">{% translate "Start activity" %}</a>
+                </p>
+              {% endif %}
             </div>
           </div>
         {% else %}

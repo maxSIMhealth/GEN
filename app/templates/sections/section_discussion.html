@@ -7,9 +7,10 @@
 {% load is_editor %}
 {% load has_participated %}
 {% load discussion_details_get %}
+{% load item_dates %}
 
 {% block content %}
-    {% if section.start_date or section.end_data %}
+    {% if section.start_date or section.end_date %}
         <ul class="list-group mb-3">
             {% if section.start_date %}
                 <li class="list-group-item"><b>{% trans "Start" %}: </b>{{ section.start_date|naturaltime }}
@@ -40,13 +41,14 @@
             {% if section_items.all %}
                 {% for item in section_items.all %}
                     {% discussion_details_get user item.discussion as discussion_details %}
+                    {% item_availability item user course as availability %}
 
                     <li class="list-group-item">
                         <div class="d-flex">
 
                             {% if gamification %}
                                 <div class="flex-shrink-1 pe-2">
-                                    {% if discussion_details.enabled %}
+                                    {% if discussion_details.enabled and not availability.closed %}
                                         {% url 'discussion_add_vote' course.pk section.pk item.discussion.pk as add_vote_url %}
                                         {% url 'discussion_remove_vote' course.pk section.pk item.discussion.pk as remove_vote_url %}
                                         {% include 'partials/vote_button.html' with author=item.author user=user add_vote_url=add_vote_url remove_vote_url=remove_vote_url voted=discussion_details.voted %}
@@ -58,7 +60,7 @@
                             {% endif %}
 
                             <div class="w-100">
-                                {% if discussion_details.enabled %}
+                                {% if discussion_details.enabled and not availability.closed %}
                                     <a href="{% url 'discussion_comments' course.pk section.pk item.discussion.pk %}">{{ item.name }}</a>
                                 {% else %}
                                     <span class="text-muted">{{ item.name }}</span>
@@ -67,7 +69,7 @@
                                 {% if user|has_participated:item.discussion %}
                                     <span class="badge rounded-pill bg-success float-end">{% trans "Participated" %}</span>
                                 {% else %}
-                                    <span class="badge rounded-pill bg-warning text-dark float-end">{% trans "To do" %}</span>
+                                    {% if not availability.closed %}<span class="badge rounded-pill bg-warning text-dark float-end">{% trans "To do" %}</span>{% endif %}
                                 {% endif %}
                                 {% if item.author == user %}
                                     <span class="badge rounded-pill bg-secondary text-light float-end">{% trans "You are the author" %}</span>
@@ -76,6 +78,8 @@
                                 {% comment %}
                                     <span class="badge rounded-pill bg-danger float-end">{% trans "Did not submit" %}</span>
                                 {% endcomment %}
+
+                                {% item_dates item availability %}
 
                                 {% if item.description %}
                                   <div class="item-description">
