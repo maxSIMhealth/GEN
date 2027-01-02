@@ -3924,3 +3924,39 @@ msgstr "La vidéo demandée est déjà inédite."
 
 #~ msgid "CERTIFICATE OF COMPLETION"
 #~ msgstr "CERTIFICAT DE COMPLETION"
+
+msgid "This course hasn't started yet."
+msgstr "Ce cours n'a pas encore commencé."
+
+msgid "This course is closed: its end date has passed."
+msgstr "Ce cours est fermé : sa date de fin est passée."
+
+msgid "This section isn't open yet."
+msgstr "Cette section n'est pas encore ouverte."
+
+msgid "This section is closed: its end date has passed."
+msgstr "Cette section est fermée : sa date de fin est passée."
+
+msgid "This item isn't available yet."
+msgstr "Cet élément n'est pas encore disponible."
+
+msgid "This item is closed: its end date has passed."
+msgstr "Cet élément est fermé : sa date de fin est passée."
+
+msgid "after the end date"
+msgstr "après la date de fin"
+
+msgid "What learners see once the end date has passed: nothing, or the section's items listed with a 'Closed' label but not openable. Instructors and editors always see and can open them."
+msgstr "Ce que voient les apprenants une fois la date de fin passée : rien, ou les éléments de la section affichés avec l'étiquette « Fermé », sans pouvoir les ouvrir. Les instructeurs et les éditeurs peuvent toujours les voir et les ouvrir."
+
+msgid "Hide its contents"
+msgstr "Masquer son contenu"
+
+msgid "Show its contents as disabled"
+msgstr "Afficher son contenu comme désactivé"
+
+msgid "Not open yet"
+msgstr "Pas encore ouvert"
+
+msgid "Closed"
+msgstr "Fermé"

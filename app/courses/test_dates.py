@@ -401,3 +401,19 @@ class SectionAfterEndDateTests(DatesTestCase):
         with translation.override("fr"):
             for message in messages:
                 self.assertNotEqual(translation.gettext(message), message)
+
+
+class DateTextsTranslationTests(TestCase):
+    def test_date_texts_are_translated_to_french(self):
+        from courses.support_methods import DATE_MESSAGES
+
+        from django.utils import translation
+
+        field = Section._meta.get_field("after_end_date")
+        texts = [str(m) for level in DATE_MESSAGES.values() for m in level.values()]
+        texts += [str(field.verbose_name), str(field.help_text)]
+        texts += [str(label) for _, label in Section.AFTER_END_DATE_CHOICES]
+        texts += ["Not open yet", "Closed", "Start", "End"]
+        with translation.override("fr"):
+            missing = [t for t in texts if translation.gettext(t) == t]
+        self.assertEqual(missing, [])
