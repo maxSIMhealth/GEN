@@ -2,7 +2,7 @@ import uuid
 
 from GEN.settings import AWS_STORAGE_BUCKET_NAME
 from core.support_methods import create_presigned_url, s3_client
-from courses.support_methods import closed_reason, ensure_status_records
+from courses.support_methods import closed_reason, edits_course, ensure_status_records
 from courses.models import Course, Section, User
 from discussions.models import Discussion
 
@@ -117,7 +117,7 @@ def upload_permission_error(user, course, section):
     Returns why `user` may not upload a video to `section`, or None if they may.
 
     - Upload sections ("U"): learners only, one video each.
-    - Video sections ("V"): course instructors only.
+    - Video sections ("V"): course editors and superusers only (#315).
     - Other section types don't accept uploads.
     """
     is_instructor = course in user.instructor.all()
@@ -132,8 +132,22 @@ def upload_permission_error(user, course, section):
             return _("You don't have permission to upload.")
         return None
     if section.section_type == "V":
-        return None if is_instructor else _("You don't have permission to upload.")
+        if edits_course(user, course):
+            return None
+        return _("You don't have permission to upload.")
     return _("This section does not support uploads.")
+
+
+def can_change_video(user, course, section, video):
+    """
+    Who may publish, unpublish or delete `video`.
+
+    - Video sections ("V"): course editors and superusers, for any video (#315).
+    - Upload sections ("U"): the learner who uploaded it.
+    """
+    if section.section_type == "V":
+        return edits_course(user, course)
+    return video.author == user
 
 
 def uploaded_object_exists(key):
@@ -224,7 +238,7 @@ def publish_video(request, pk, section_pk, sectionitem_pk):
             _("The video is already published."),
         )
         return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
-    elif video.author == user:
+    elif can_change_video(user, course, section, video):
         if request.method == "POST":
             if "confirm" in request.POST:
                 video.published = True
@@ -299,10 +313,8 @@ def unpublish_video(request, pk, section_pk, sectionitem_pk):
     video = get_object_or_404(VideoFile, pk=sectionitem_pk, section=section)
     user = get_object_or_404(User, pk=request.user.pk)
 
-    # check if user is a course instructor
-    is_instructor = bool(course in request.user.instructor.all())
-
-    if not is_instructor:
+    # learners can't take back a published upload; only video sections' editors unpublish
+    if not (section.section_type == "V" and can_change_video(user, course, section, video)):
         messages.error(
             request,
             _("You don't have permission to do that."),
@@ -314,7 +326,7 @@ def unpublish_video(request, pk, section_pk, sectionitem_pk):
             _("The requested video is already unpublished."),
         )
         return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
-    elif video.author == user:
+    else:
         if request.method == "POST":
             if "confirm" in request.POST:
                 video.published = False
@@ -326,12 +338,6 @@ def unpublish_video(request, pk, section_pk, sectionitem_pk):
                 "videos/unpublish_video_confirmation.html",
                 {"course": course, "section": section, "video": video},
             )
-    else:
-        messages.error(
-            request,
-            _("You don't have permission to do that."),
-        )
-        return HttpResponseRedirect(reverse("section", args=[pk, section.pk]))
 
 
 @login_required
@@ -344,15 +350,12 @@ def delete_video(request, pk, section_pk, sectionitem_pk):
     user = get_object_or_404(User, pk=request.user.pk)
     s3_url = None
 
-    # check if user is a course instructor
-    is_instructor = bool(course in request.user.instructor.all())
-
     if video.s3_key:
         s3_url = create_presigned_url(AWS_STORAGE_BUCKET_NAME, video.s3_key)
 
-    if video.author == user:
-        # instructor should be able to delete published videos
-        if is_instructor or (not video.published):
+    if can_change_video(user, course, section, video):
+        # editors delete any video in a video section; learners only their unpublished uploads
+        if section.section_type == "V" or not video.published:
             if request.method == "POST":
                 if "confirm" in request.POST:
                     video.delete()
@@ -390,7 +393,11 @@ def video_player(request, pk, section_pk, sectionitem_pk):
     if video.s3_key:
         s3_url = create_presigned_url(AWS_STORAGE_BUCKET_NAME, video.s3_key)
 
-    if video.published or user == video.author:
+    if (
+        video.published
+        or user == video.author
+        or (section.section_type == "V" and edits_course(user, course))
+    ):
         return render(
             request,
             "videos/video_player.html",

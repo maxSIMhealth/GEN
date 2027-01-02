@@ -25,7 +25,7 @@ def make_user(username=None, superuser=False, **extra):
     return user
 
 
-def make_course(author=None, learners=(), instructors=(), **extra):
+def make_course(author=None, learners=(), instructors=(), editors=(), **extra):
     author = author or make_user(superuser=True)
     n = next(_ids)
     course = Course.objects.create(
@@ -37,6 +37,9 @@ def make_course(author=None, learners=(), instructors=(), **extra):
     for user in instructors:
         course.members.add(user)
         course.instructors.add(user)
+    for user in editors:
+        course.members.add(user)
+        course.editors.add(user)
     return course
 
 

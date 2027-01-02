@@ -413,3 +413,8 @@ def closed_reason(user, course, section, item=None):
         if status:
             return level, DATE_MESSAGES[level][status]
     return None
+
+
+def edits_course(user, course):
+    """Editors and superusers change a course's content; instructors don't (#315)."""
+    return bool(user.is_superuser or course in user.editor.all())
