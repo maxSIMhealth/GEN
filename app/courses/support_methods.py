@@ -355,3 +355,61 @@ def duplicate_section_item_content(new_section, section_items_content):
                 pdf_item.duplicate(section=new_section, file=True)
             else:
                 item.duplicate(section=new_section)
+
+
+# --- start and end dates (#111, #157, #185) ---
+
+NOT_STARTED = "not_started"
+ENDED = "ended"
+
+DATE_MESSAGES = {
+    "course": {
+        NOT_STARTED: _("This course hasn't started yet."),
+        ENDED: _("This course is closed: its end date has passed."),
+    },
+    "section": {
+        NOT_STARTED: _("This section isn't open yet."),
+        ENDED: _("This section is closed: its end date has passed."),
+    },
+    "item": {
+        NOT_STARTED: _("This item isn't available yet."),
+        ENDED: _("This item is closed: its end date has passed."),
+    },
+}
+
+
+def date_status(obj):
+    """NOT_STARTED before a course's, section's or item's start date, ENDED after
+    its end date, None in between or without dates."""
+    from django.utils import timezone
+
+    now = timezone.now()
+    if obj.start_date and now < obj.start_date:
+        return NOT_STARTED
+    if obj.end_date and now > obj.end_date:
+        return ENDED
+    return None
+
+
+def manages_course(user, course):
+    """Instructors, editors and staff aren't limited by start and end dates."""
+    return bool(
+        user.is_superuser
+        or user.is_staff
+        or course in user.instructor.all()
+        or course in user.editor.all()
+    )
+
+
+def closed_reason(user, course, section, item=None):
+    """
+    Why `user` can't use `section` (or `item` in it) right now because of the
+    course's, section's or item's dates, as (level, message), or None if they can.
+    """
+    if manages_course(user, course):
+        return None
+    for level, obj in (("course", course), ("section", section), ("item", item)):
+        status = date_status(obj) if obj is not None else None
+        if status:
+            return level, DATE_MESSAGES[level][status]
+    return None

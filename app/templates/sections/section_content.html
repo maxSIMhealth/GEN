@@ -4,6 +4,7 @@
 {% load i18n %}
 {#{% load sri %}#}
 {% load humanize %}
+{% load item_dates %}
 
 {% block javascript_top %}
   {% if debug %}
@@ -28,7 +29,7 @@
 {% endblock %}
 
 {% block content %}
-  {% if section.start_date or section.end_data %}
+  {% if section.start_date or section.end_date %}
     <ul class="list-group mb-3">
       {% if section.start_date %}
         <li class="list-group-item"><b>{% trans "Start" %}: </b>{{ section.start_date|naturaltime }}
@@ -53,9 +54,10 @@
             <div class="pagination-items-container">
               {% for item in section_items %}
                 <div class="pagination-item" style="display: none;">
-                  <div class="card-header fs-5">{{ item.name }}</div>
+                  <div class="card-header fs-5">{% item_availability item user course as availability %}{{ item.name }}<span class="float-end">{% item_date_badge availability %}</span></div>
                   <div class="p-3">
-                    {% include 'partials/section_content_items.html' with item=item %}
+                    {% item_dates item availability %}
+{% if not availability.closed %}{% include 'partials/section_content_items.html' with item=item %}{% endif %}
                   </div>
                 </div>
                 {% if forloop.last %}
@@ -93,9 +95,10 @@
     {% else %}
       {% for item in section_items %}
         <div class="card mb-3">
-          <div class="card-header fs-5">{{ item.name }}</div>
+          <div class="card-header fs-5">{% item_availability item user course as availability %}{{ item.name }}<span class="float-end">{% item_date_badge availability %}</span></div>
           <div class="card-body">
-            {% include 'partials/section_content_items.html' with item=item %}
+            {% item_dates item availability %}
+{% if not availability.closed %}{% include 'partials/section_content_items.html' with item=item %}{% endif %}
           </div>
         </div>
         {% if forloop.last %}

@@ -16,7 +16,11 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render, reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy
-from GEN.decorators import check_permission, course_enrollment_check
+from GEN.decorators import (
+    check_permission,
+    check_section_open,
+    course_enrollment_check,
+)
 from GEN.support_methods import enrollment_test
 
 from .models import (
@@ -285,6 +289,7 @@ def quiz_evaluate_completion(request, section):
 @login_required
 @course_enrollment_check(enrollment_test)
 @check_permission("quiz")
+@check_section_open()
 def quiz_page(request, pk, section_pk, sectionitem_pk):
     """
     Renders quiz page and handles submission requests

@@ -3,7 +3,10 @@ import textwrap
 
 from core.support_methods import check_is_instructor, filter_by_access_restriction
 from courses.support_methods import (
+    DATE_MESSAGES,
+    date_status,
     ensure_status_records,
+    manages_course,
     mark_section_completed,
     progress,
     review_course_status,
@@ -304,19 +307,35 @@ def check_section_dates(
             end_date_passed = True
 
             if not is_instructor:
-                messages.warning(
+                if section_object.after_end_date == Section.AFTER_END_DATE_DISABLE:
+                    # items stay listed, marked closed (see the item_dates template tags)
+                    messages.warning(
+                        request,
+                        _(
+                            "This section is closed: its contents can no longer be opened because the end date has passed."
+                        ),
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        _(
+                            "This section is closed: its contents have been hidden because the end date has passed."
+                        ),
+                    )
+                    # clear out section items
+                    section_items = SectionItem.objects.none()
+            elif section_object.after_end_date == Section.AFTER_END_DATE_DISABLE:
+                messages.info(
                     request,
                     _(
-                        "This section is closed and its contents have been hidden or disabled because the end date has passed."
+                        "This section is closed: learners can see its contents but can no longer open them because the end date has passed."
                     ),
                 )
-                # clear out section items
-                section_items = SectionItem.objects.none()
             else:
                 messages.info(
                     request,
                     _(
-                        "This section is closed and its contents have been hidden or disabled to learners because the end date has passed."
+                        "This section is closed: its contents are hidden from learners because the end date has passed."
                     ),
                 )
     return end_date_passed, section_items, start_date_reached
@@ -412,16 +431,28 @@ def section_page(request, pk, section_pk):
         return redirect("section", **my_kwargs)
 
     is_instructor = check_is_instructor(course_object, user)
+    # instructors, editors and staff aren't limited by start and end dates
+    is_manager = manages_course(user, course_object)
 
     # check if section has start and end dates
     end_date_passed, section_items, start_date_reached = check_section_dates(
         end_date_passed,
-        is_instructor,
+        is_manager,
         request,
         section_items,
         section_object,
         start_date_reached,
     )
+
+    # the course's dates close all its sections; items outside their own dates stay
+    # listed with their dates, but can't be opened (see the item_dates template tags)
+    course_closed = False
+    if not is_manager:
+        course_status = date_status(course_object)
+        if course_status:
+            course_closed = True
+            messages.warning(request, DATE_MESSAGES["course"][course_status])
+            section_items = SectionItem.objects.none()
 
     # set submission permission, items and template based on section type
     allow_submission, section_items, section_template = render_section_based_on_type(
@@ -434,6 +465,8 @@ def section_page(request, pk, section_pk):
         section_object,
         start_date_reached,
     )
+    if course_closed:
+        allow_submission = False
 
     return render(
         request,

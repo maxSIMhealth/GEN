@@ -7,7 +7,7 @@
 {% load quiz_details_get %}
 
 {% block content %}
-    {% if section.start_date or section.end_data %}
+    {% if section.start_date or section.end_date %}
         <ul class="list-group mb-3">
             {% if section.start_date %}
                 <li class="list-group-item"><b>{% trans "Start" %}: </b>{{ section.start_date|naturaltime }}

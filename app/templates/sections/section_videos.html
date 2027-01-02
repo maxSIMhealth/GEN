@@ -6,11 +6,12 @@
 {% load humanize %}
 {% load is_instructor %}
 {% load quiz_details_get %}
+{% load item_dates %}
 
 {% block content %}
     {% with course_instructor=user|is_instructor:course %}
 
-        {% if section.start_date or section.end_data %}
+        {% if section.start_date or section.end_date %}
             <ul class="list-group mb-3">
                 {% if section.start_date %}
                     <li class="list-group-item"><b>{% trans "Start" %}: </b>{{section.start_date|naturaltime}} <small>({{ section.start_date}} UTC)</small></li>
@@ -46,20 +47,22 @@
             <ul class="list-group list-group-flush">
                 {% if section_items.all %}
                     {% for item in section_items.all %}
+                        {% item_availability item user course as availability %}
                         <li class="list-group-item">
                             <div class="d-flex">
                                 {% if section.show_thumbnails %}
                                     <div class="flex-shrink-1 pe-2">
                                         {% if item.videofile.thumbnail %}
-                                            <a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}"><img src="{{ item.videofile.thumbnail.url }}" class="thumbnail" alt="{% trans 'Video thumbnail' %}" class="video-thumbnail"></a>
+                                            {% if availability.closed %}<img src="{{ item.videofile.thumbnail.url }}" class="thumbnail" alt="{% trans 'Video thumbnail' %}">{% else %}<a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}"><img src="{{ item.videofile.thumbnail.url }}" class="thumbnail" alt="{% trans 'Video thumbnail' %}" class="video-thumbnail"></a>{% endif %}
                                         {% else %}
-                                            <a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}"><img src="{% static 'img/thumbnail_missing.png' %}" class="thumbnail" alt="{% trans 'Video thumbnail missing.' %}" class="video-thumbnail"></a>
+                                            {% if availability.closed %}<img src="{% static 'img/thumbnail_missing.png' %}" class="thumbnail" alt="{% trans 'Video thumbnail missing.' %}">{% else %}<a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}"><img src="{% static 'img/thumbnail_missing.png' %}" class="thumbnail" alt="{% trans 'Video thumbnail missing.' %}" class="video-thumbnail"></a>{% endif %}
                                         {% endif %}
                                     </div>
                                 {% endif %}
                                 <div class="w-100">
 
-                                    <div class="fs-5 mt-1"><a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}">{{ item.videofile.name }}</a></div>
+                                    <div class="fs-5 mt-1"><span class="float-end">{% item_date_badge availability %}</span>{% if availability.closed %}<span class="text-muted">{{ item.videofile.name }}</span>{% else %}<a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}">{{ item.videofile.name }}</a>{% endif %}</div>
+                                    {% item_dates item availability %}
 
                                     {% if item.videofile.description %}
                                       <div class="item-description"><small class="text-muted">{{ item.videofile.description|clean_html }}</small></div>
