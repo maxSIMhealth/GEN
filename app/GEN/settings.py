@@ -56,13 +56,8 @@ if not DEBUG and (
 
 # Getting list of allowed hosts from environemnt variable
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1").split(",")
-# On production, appending server local ip to avoid issues while doing health checks
-if not DEBUG:
-    import socket
-
-    hostname = socket.gethostname()
-    local_ip = socket.gethostbyname(hostname)
-    ALLOWED_HOSTS.append(local_ip)
+# Health checks don't need the container's IP here: core.health answers them
+# before the host check.
 
 INTERNAL_IPS = os.getenv("DJANGO_INTERNAL_IPS", "127.0.0.1").split(",")
 
@@ -138,6 +133,9 @@ CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 MIDDLEWARE = [
+    # first: answers App Platform's /healthz and /livez before the host check
+    # and the HTTPS redirect, which the checker's requests can't pass (#462)
+    "core.health.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",

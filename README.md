@@ -34,7 +34,17 @@ GEN sends email (sign-up confirmations, password resets, notices) through [Brevo
 - **Key permissions:** restricted access, with only transactional email allowed (Read/write); everything else None.
 - **Authorized IPs:** App Platform's outgoing addresses change on redeploys, so deactivate Brevo's IP blocking for API keys (**Settings → Security → Authorized IPs**), or give the app dedicated egress IPs and authorize those.
 - **Sender:** verify the `DEFAULT_FROM_EMAIL` address, or its domain, in Brevo.
+
 SendGrid is no longer supported: `SENDGRID_API_KEY` is ignored. If `BREVO_API_KEY` isn't set, `python manage.py check --deploy` warns (`gen.W001`) and any page that sends an email shows a "We couldn't send the email" page. Sending errors are logged with the provider's reason.
+
+## Health checks
+
+App Platform checks each instance over HTTP, on its own address. GEN answers two paths before Django's host check and HTTPS redirect, so they work without adding the container's IP to `DJANGO_ALLOWED_HOSTS`:
+
+- `/healthz`: `ok` when the app and its database answer, otherwise `503`. Use it as the service's `health_check`: an instance that fails it gets no traffic.
+- `/livez`: `ok` whenever a worker answers. Use it as the `liveness_health_check`: an instance that fails it is restarted. It doesn't check the database, so a database outage doesn't cause restart loops.
+
+The deploy template (`.do/deploy.template.yaml`) sets both. For an existing app, add the two `health_check` and `liveness_health_check` blocks from it to the app spec.
 
 # Local development
 You only need Docker (Docker Desktop or OrbStack). The local stack runs entirely on your machine, with no cloud credentials:

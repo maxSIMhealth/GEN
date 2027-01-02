@@ -119,6 +119,22 @@ spec:
       scope: RUN_TIME
       type: SECRET
     http_port: 8000
+    # HTTP health checks (#462), answered before Django's host check and HTTPS
+    # redirect (core/health.py). /healthz also checks the database: an instance
+    # failing it gets no traffic. /livez only needs a worker to answer: an
+    # instance failing it is restarted.
+    health_check:
+      http_path: /healthz
+      initial_delay_seconds: 10
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 3
+    liveness_health_check:
+      http_path: /livez
+      initial_delay_seconds: 30
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 6
     # Built by .github/workflows/release-image.yml for each release:
     # ghcr.io/maxsimhealth/gen:<tag>. Public image, so no registry_credentials.
     # App Platform doesn't redeploy on new GHCR images: change the tag and deploy.
