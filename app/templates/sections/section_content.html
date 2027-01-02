@@ -54,10 +54,9 @@
             <div class="pagination-items-container">
               {% for item in section_items %}
                 <div class="pagination-item" style="display: none;">
-                  <div class="card-header fs-5">{{ item.name }}</div>
+                  <div class="card-header fs-5">{% item_availability item user course as availability %}{{ item.name }}<span class="float-end">{% item_date_badge availability %}</span></div>
                   <div class="p-3">
-                    {% item_availability item user course as availability %}
-{% item_dates item availability %}
+                    {% item_dates item availability %}
 {% if not availability.closed %}{% include 'partials/section_content_items.html' with item=item %}{% endif %}
                   </div>
                 </div>
@@ -96,10 +95,9 @@
     {% else %}
       {% for item in section_items %}
         <div class="card mb-3">
-          <div class="card-header fs-5">{{ item.name }}</div>
+          <div class="card-header fs-5">{% item_availability item user course as availability %}{{ item.name }}<span class="float-end">{% item_date_badge availability %}</span></div>
           <div class="card-body">
-            {% item_availability item user course as availability %}
-{% item_dates item availability %}
+            {% item_dates item availability %}
 {% if not availability.closed %}{% include 'partials/section_content_items.html' with item=item %}{% endif %}
           </div>
         </div>

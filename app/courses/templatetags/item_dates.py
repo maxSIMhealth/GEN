@@ -25,3 +25,9 @@ def item_availability(item, user, course):
 @register.inclusion_tag("partials/item_dates.html")
 def item_dates(item, availability):
     return {"item": item, "availability": availability}
+
+
+@register.inclusion_tag("partials/item_date_badge.html")
+def item_date_badge(availability):
+    """'Not open yet' or 'Closed', for the item's right-aligned status badges."""
+    return {"availability": availability}

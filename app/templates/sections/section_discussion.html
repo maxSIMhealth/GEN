@@ -66,6 +66,7 @@
                                     <span class="text-muted">{{ item.name }}</span>
                                 {% endif %}
 
+                                <span class="float-end ms-1">{% item_date_badge availability %}</span>
                                 {% if user|has_participated:item.discussion %}
                                     <span class="badge rounded-pill bg-success float-end">{% trans "Participated" %}</span>
                                 {% else %}

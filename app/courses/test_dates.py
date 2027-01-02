@@ -148,6 +148,16 @@ class ItemDateTests(DatesTestCase):
         self.assertContains(response, "item-dates")
         self.assert_badge(response, "Closed")
 
+    def test_closed_badge_sits_with_the_other_status_badges(self):
+        # the right-aligned badge group, not the line with the dates
+        set_dates(self.quiz, end=PAST)
+        html = self.page(self.quiz_section).content.decode()
+        self.assertRegex(
+            html,
+            r'(?s)<div class="float-end">(?:(?!</div>).)*'
+            r'<span class="badge rounded-pill bg-secondary">Closed</span>',
+        )
+
     def test_quiz_not_started_is_listed_with_no_link(self):
         set_dates(self.quiz, start=FUTURE)
         response = self.page(self.quiz_section)

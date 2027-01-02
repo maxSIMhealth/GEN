@@ -39,6 +39,7 @@
             <div class="card-header fs-5">
               {{ item.name }}
               <div class="float-end">
+                {% item_date_badge availability %}
                 {% if scorm_package_details.activity_completion == "COMPLETED" %}
                   <span class="badge rounded-pill bg-primary">{% trans "Completed" %}</span>
                 {% elif scorm_package_details.activity_completion == "INCOMPLETE" or scorm_package_details.activity_completion == "UNKNOWN" %}

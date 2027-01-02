@@ -1,0 +1,1 @@
+{% load i18n %}{% if availability.status == "not_started" %}<span class="badge rounded-pill bg-secondary">{% translate "Not open yet" %}</span>{% elif availability.status == "ended" %}<span class="badge rounded-pill bg-secondary">{% translate "Closed" %}</span>{% endif %}

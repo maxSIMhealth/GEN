@@ -56,15 +56,18 @@
                                           {% else %}
                                               <span class="badge rounded-pill bg-danger">{% trans "Failed" %}</span>
                                           {% endif %}
+                                          {% item_date_badge availability %}
                                       </div>
                                   {% else %}
                                       {% if item.author == user %}
                                           <div class="float-end">
                                               <span class="badge rounded-pill bg-secondary text-light">{% trans "You are the author" %}</span>
+                                              {% item_date_badge availability %}
                                           </div>
                                       {% else %}
                                           <div class="float-end">
                                               {% if not availability.closed %}<span class="badge rounded-pill bg-warning text-dark">{% trans "To do" %}</span>{% endif %}
+                                              {% item_date_badge availability %}
                                           </div>
                                       {% endif %}
                                   {% endif %}

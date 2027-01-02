@@ -61,7 +61,7 @@
                                 {% endif %}
                                 <div class="w-100">
 
-                                    <div class="fs-5 mt-1">{% if availability.closed %}<span class="text-muted">{{ item.videofile.name }}</span>{% else %}<a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}">{{ item.videofile.name }}</a>{% endif %}</div>
+                                    <div class="fs-5 mt-1"><span class="float-end">{% item_date_badge availability %}</span>{% if availability.closed %}<span class="text-muted">{{ item.videofile.name }}</span>{% else %}<a href="{% url 'video_player' course.pk section.pk item.videofile.pk %}">{{ item.videofile.name }}</a>{% endif %}</div>
                                     {% item_dates item availability %}
 
                                     {% if item.videofile.description %}
