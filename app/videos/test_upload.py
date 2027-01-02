@@ -100,11 +100,16 @@ class VideoUploadTests(TestCase):
         self.client.force_login(self.learner)
         self.assertEqual(self._signed_url(self.upload_section).status_code, 403)
 
-    def test_video_section_instructors_only(self):
-        self.client.force_login(self.instructor)
+    def test_video_section_editors_only(self):
+        editor = User.objects.create_user("editor", "editor@example.com", PASSWORD)
+        self.course.members.add(editor)
+        self.course.editors.add(editor)
+        self.client.force_login(editor)
         self.assertEqual(self._signed_url(self.video_section).status_code, 200)
-        self.client.force_login(self.learner)
-        self.assertEqual(self._signed_url(self.video_section).status_code, 403)
+        # instructors no longer add videos (#315)
+        for user in (self.instructor, self.learner):
+            self.client.force_login(user)
+            self.assertEqual(self._signed_url(self.video_section).status_code, 403)
 
     def test_section_without_uploads_is_refused(self):
         self.client.force_login(self.instructor)

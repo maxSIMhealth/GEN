@@ -5,6 +5,7 @@ from core.support_methods import check_is_instructor, filter_by_access_restricti
 from courses.support_methods import (
     DATE_MESSAGES,
     date_status,
+    edits_course,
     ensure_status_records,
     manages_course,
     mark_section_completed,
@@ -182,8 +183,8 @@ def render_section_upload(
     return allow_submission, section_items, section_template
 
 
-def render_section_video(is_instructor, section_items, section_object):
-    if is_instructor:
+def render_section_video(shows_unpublished, section_items, section_object):
+    if shows_unpublished:
         # getting all section items (even not published)
         section_items = section_object.section_items
     section_template = "sections/section_videos.html"
@@ -239,8 +240,11 @@ def render_section_based_on_type(
             section_object, section_items
         )
     elif section_object.section_type == Section.SECTION_TYPE_VIDEO:
+        # editors and superusers add and publish videos here, so they see drafts (#315)
         section_items, section_template = render_section_video(
-            is_instructor, section_items, section_object
+            edits_course(request.user, section_object.course),
+            section_items,
+            section_object,
         )
     elif section_object.section_type == Section.SECTION_TYPE_UPLOAD:
         allow_submission, section_items, section_template = render_section_upload(

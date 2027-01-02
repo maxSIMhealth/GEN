@@ -66,9 +66,12 @@ class VideoActionTests(TestCase):
                 self.client.post(self.url(video, "delete"), {"confirm": "1"})
                 self.assertTrue(VideoFile.objects.filter(pk=video.pk).exists())
 
-    def test_instructor_unpublishes_and_deletes_their_own_video(self):
+    def test_editor_unpublishes_and_deletes_a_video(self):
+        editor = make_user()
+        self.course.members.add(editor)
+        self.course.editors.add(editor)
         video = make_video(self.video_section, self.instructor, published=True)
-        self.client.force_login(self.instructor)
+        self.client.force_login(editor)
         self.client.post(self.url(video, "unpublish"), {"confirm": "1"})
         video.refresh_from_db()
         self.assertFalse(video.published)
