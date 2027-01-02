@@ -31,6 +31,14 @@ class SectionInline(SortableInlineAdminMixin, TranslationTabularInline):
         "description",
     ]
     extra = 0
+    # search boxes instead of the full user, section and quiz lists in every row
+    autocomplete_fields = (
+        "author",
+        "requirement",
+        "section_output",
+        "clone_quiz_reference",
+        "clone_quiz_output_section",
+    )
 
 
 class CourseAdmin(SortableAdminMixin, TabbedTranslationAdmin):
@@ -133,6 +141,8 @@ class SectionAdmin(SortableAdminMixin, TabbedTranslationAdmin):
     )
     inlines = (SectionItemInline,)
     list_filter = ("course", "published", "access_restriction")
+    # also used by the course page's section search boxes
+    search_fields = ("name_en", "name_fr")
     form = SectionAdminForm
     readonly_fields = ["created", "modified"]
 
@@ -237,6 +247,8 @@ class StatusAdmin(admin.ModelAdmin):
         "completed",
     )
     list_filter = ("course", "section", "learner")
+    # one query for the page, not one per row for its section
+    list_select_related = ("learner", "course", "section")
     readonly_fields = ["created", "modified"]
     actions = [update_status]
 

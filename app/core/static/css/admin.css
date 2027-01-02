@@ -15,3 +15,34 @@ table#result_list th.column-question, table#result_list th.field-question{
   margin-left:10px;
   /* word-wrap:break-word; */
 }
+
+/* Quiz > questions list: Django's row label (the question as raw HTML, in a
+   band above each row) becomes a grip column. It stays in place because the
+   sorting script drags rows by it (adminsortable2: handle "td.original p"). */
+#questions-group th.original,
+#questions-group td.original {
+  width: 1.5em;
+}
+#questions-group tr.has_original td {
+  padding-top: 8px;
+}
+#questions-group td.original p {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0 0 0 6px;
+  overflow: visible;
+  font-size: 0;
+  line-height: 1.5rem;
+  cursor: grab;
+}
+#questions-group td.original p::before {
+  content: "\2807\2807";
+  font-size: 1rem;
+  color: var(--body-quiet-color);
+}
+
+/* long question previews wrap instead of widening the table */
+#questions-group td.field-question_text p {
+  white-space: normal;
+}

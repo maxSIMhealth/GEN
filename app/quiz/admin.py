@@ -1,3 +1,5 @@
+from html import unescape
+
 from adminsortable2.admin import SortableAdminMixin, SortableInlineAdminMixin
 from import_export import resources
 from import_export.admin import ExportActionMixin
@@ -9,6 +11,11 @@ from modeltranslation.admin import (
 )
 
 from django.contrib import admin
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+from django.utils.html import format_html, format_html_join, strip_tags
+from django.utils.text import Truncator
+from django.utils.translation import gettext_lazy as _
 
 # from django.contrib.admin.options import InlineModelAdmin
 from django.forms import ModelForm
@@ -79,21 +86,51 @@ class CheckerInline(TranslationStackedInline):
     form = AlwaysChangedModelForm
 
 
-class QuestionInline(SortableInlineAdminMixin, TranslationTabularInline):
+# each question type has its own admin page (Question itself isn't registered)
+QUESTION_TYPE_ADMINS = {
+    "M": ("mcquestion", _("Multiple choice")),
+    "L": ("likert", _("Likert")),
+    "O": ("openended", _("Open ended")),
+    "H": ("questiongroupheader", _("Header")),
+}
+# question pages opened from a quiz return to it after "Save"
+RETURN_TO_QUIZ = "return_to=quiz"
+
+
+class QuestionInline(SortableInlineAdminMixin, admin.TabularInline):
     """
-    Class for creating a sortable inline tabular layout for questions.
+    The quiz page's questions, as a compact sortable list: drag to reorder,
+    "Edit" opens the question's own page (text, answers, feedback).
+
+    Editing every question here meant a rich-text editor per field and row, and
+    the full user and video lists in every row, which made long quizzes slow.
     """
 
-    # Tip: admin.TabularInline can be switched with admin.StackedInline
-    # Documentation at
-    # https://django-admin-sortable2.readthedocs.io/en/latest/usage.html\
-    # make-a-stacked-or-tabular-inline-view-sortable
     model = Question
-    # include = ['quiz', 'content']
-    exclude = [
-        "feedback",
-    ]
+    fields = ("question_text", "question_type", "value", "edit_link")
+    readonly_fields = fields
     extra = 0
+
+    class Media:
+        # hides the row label above each row, which repeats the question as raw HTML
+        css = {"all": ("css/admin.css",)}
+
+    def has_add_permission(self, request, obj=None):
+        # added from the quiz page's "Add question" links
+        return False
+
+    @admin.display(description=_("question"))
+    def question_text(self, obj):
+        text = unescape(strip_tags(obj.content or "")).strip()
+        return Truncator(text).chars(120) or "-"
+
+    @admin.display(description="")
+    def edit_link(self, obj):
+        admin_name = QUESTION_TYPE_ADMINS.get(obj.question_type, (None,))[0]
+        if not obj.pk or not admin_name:
+            return "-"
+        url = reverse(f"admin:quiz_{admin_name}_change", args=[obj.pk])
+        return format_html('<a href="{}?{}">{}</a>', url, RETURN_TO_QUIZ, _("Edit"))
 
 
 class QuizAdmin(SortableAdminMixin, TabbedTranslationAdmin):
@@ -117,13 +154,27 @@ class QuizAdmin(SortableAdminMixin, TabbedTranslationAdmin):
         "video",
         "access_restriction",
     )
-    # search_fields = ('description', 'course', )
+    # also used by the course page's "clone quiz reference" search box
+    search_fields = ("name_en", "name_fr")
     inlines = (QuestionInline,)
     actions = [duplicate, refresh]
     form = QuizAdminForm
     save_as = True
 
-    readonly_fields = ["max_score", "created", "modified"]
+    readonly_fields = ["max_score", "created", "modified", "add_questions"]
+
+    @admin.display(description=_("add a question"))
+    def add_questions(self, obj):
+        if not obj or not obj.pk:
+            return _("Save the quiz first, then add its questions.")
+        return format_html_join(
+            " · ",
+            '<a href="{}?quiz={}&amp;{}">{}</a>',
+            (
+                (reverse(f"admin:quiz_{name}_add"), obj.pk, RETURN_TO_QUIZ, label)
+                for name, label in QUESTION_TYPE_ADMINS.values()
+            ),
+        )
 
     fieldsets = (
         (
@@ -222,7 +273,17 @@ class QuizAdmin(SortableAdminMixin, TabbedTranslationAdmin):
                     "feedback",
                 )
             }
-        )
+        ),
+        (
+            "Questions",
+            {
+                "fields": ("add_questions",),
+                "description": _(
+                    "Drag the questions below to reorder them, then save the quiz. "
+                    "Use Edit to change a question's text, answers and feedback."
+                ),
+            },
+        ),
     )
 
     # filter_horizontal = ('questions', )
@@ -312,6 +373,22 @@ class QuestionAdmin(SortableAdminMixin, TabbedTranslationAdmin):
     )
     list_filter = ("quiz",)
     search_fields = ("content", "feedback")
+
+    def _back_to_quiz(self, request, obj, response):
+        """After "Save" on a question opened from its quiz, go back to the quiz."""
+        stays = {"_continue", "_addanother", "_saveasnew"} & set(request.POST)
+        if request.GET.get("return_to") == "quiz" and obj.quiz_id and not stays:
+            return HttpResponseRedirect(
+                reverse("admin:quiz_quiz_change", args=[obj.quiz_id])
+            )
+        return response
+
+    def response_change(self, request, obj):
+        return self._back_to_quiz(request, obj, super().response_change(request, obj))
+
+    def response_add(self, request, obj, post_url_continue=None):
+        response = super().response_add(request, obj, post_url_continue)
+        return self._back_to_quiz(request, obj, response)
     actions = [duplicate_question]
     readonly_fields = ["created", "modified"]
     # filter_horizontal = ('quiz',)
