@@ -2,7 +2,7 @@ import uuid
 
 from GEN.settings import AWS_STORAGE_BUCKET_NAME
 from core.support_methods import create_presigned_url, s3_client
-from courses.support_methods import ensure_status_records
+from courses.support_methods import closed_reason, ensure_status_records
 from courses.models import Course, Section, User
 from discussions.models import Discussion
 
@@ -17,7 +17,7 @@ from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render, reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
-from GEN.decorators import course_enrollment_check
+from GEN.decorators import check_section_open, course_enrollment_check
 from GEN.support_methods import enrollment_test
 
 from .forms import UploadVideoForm
@@ -124,6 +124,10 @@ def upload_permission_error(user, course, section):
     if section.section_type == "U":
         if is_instructor:
             return _("Only learners are allowed to upload in this section.")
+        # no uploads while the course or section is outside its dates (#157)
+        closed = closed_reason(user, course, section)
+        if closed:
+            return closed[1]
         if section.section_items.filter(author=user).exists():
             return _("You don't have permission to upload.")
         return None
@@ -207,6 +211,7 @@ def upload_video(request, pk, section_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@check_section_open()
 def publish_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
     section = get_object_or_404(Section, pk=section_pk, course=course)
@@ -287,6 +292,7 @@ def publish_video(request, pk, section_pk, sectionitem_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@check_section_open()
 def unpublish_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
     section = get_object_or_404(Section, pk=section_pk, course=course)
@@ -330,6 +336,7 @@ def unpublish_video(request, pk, section_pk, sectionitem_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@check_section_open()
 def delete_video(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
     section = get_object_or_404(Section, pk=section_pk, course=course)
@@ -372,6 +379,7 @@ def delete_video(request, pk, section_pk, sectionitem_pk):
 
 @login_required
 @course_enrollment_check(enrollment_test)
+@check_section_open()
 def video_player(request, pk, section_pk, sectionitem_pk):
     course = get_object_or_404(Course, pk=pk)
     section = get_object_or_404(Section, pk=section_pk, course=course)

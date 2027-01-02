@@ -3,10 +3,14 @@ import textwrap
 
 from core.support_methods import check_is_instructor, filter_by_access_restriction
 from courses.support_methods import (
+    DATE_MESSAGES,
+    date_status,
     ensure_status_records,
+    manages_course,
     mark_section_completed,
     progress,
     review_course_status,
+    within_dates,
 )
 from games.models import MoveToColumnsGroup
 from reportlab.lib.pagesizes import landscape, letter
@@ -412,16 +416,29 @@ def section_page(request, pk, section_pk):
         return redirect("section", **my_kwargs)
 
     is_instructor = check_is_instructor(course_object, user)
+    # instructors, editors and staff aren't limited by start and end dates
+    is_manager = manages_course(user, course_object)
 
     # check if section has start and end dates
     end_date_passed, section_items, start_date_reached = check_section_dates(
         end_date_passed,
-        is_instructor,
+        is_manager,
         request,
         section_items,
         section_object,
         start_date_reached,
     )
+
+    # the course's dates close all its sections, and an item's own dates close the item
+    course_closed = False
+    if not is_manager:
+        course_status = date_status(course_object)
+        if course_status:
+            course_closed = True
+            messages.warning(request, DATE_MESSAGES["course"][course_status])
+            section_items = SectionItem.objects.none()
+        else:
+            section_items = within_dates(section_items)
 
     # set submission permission, items and template based on section type
     allow_submission, section_items, section_template = render_section_based_on_type(
@@ -434,6 +451,8 @@ def section_page(request, pk, section_pk):
         section_object,
         start_date_reached,
     )
+    if course_closed:
+        allow_submission = False
 
     return render(
         request,
