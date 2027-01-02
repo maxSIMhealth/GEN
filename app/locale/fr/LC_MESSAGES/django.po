@@ -1117,19 +1117,33 @@ msgstr ""
 
 #: courses/views.py:315
 msgid ""
-"This section is closed and its contents have been hidden or disabled because"
-" the end date has passed."
+"This section is closed: its contents have been hidden because the end date "
+"has passed."
 msgstr ""
-"Cette section est fermée et son contenu a été masqué ou désactivé car la "
-"date de fin est passée."
+"Cette section est fermée : son contenu a été masqué car la date de fin est "
+"passée."
+
+msgid ""
+"This section is closed: its contents can no longer be opened because the end "
+"date has passed."
+msgstr ""
+"Cette section est fermée : son contenu ne peut plus être ouvert car la date "
+"de fin est passée."
 
 #: courses/views.py:324
 msgid ""
-"This section is closed and its contents have been hidden or disabled to "
-"learners because the end date has passed."
+"This section is closed: its contents are hidden from learners because the end"
+" date has passed."
 msgstr ""
-"Cette section est fermée et son contenu a été masqué ou désactivé pour les "
-"apprenants car la date de fin est passée."
+"Cette section est fermée : son contenu est masqué aux apprenants car la date "
+"de fin est passée."
+
+msgid ""
+"This section is closed: learners can see its contents but can no longer open "
+"them because the end date has passed."
+msgstr ""
+"Cette section est fermée : les apprenants voient son contenu mais ne peuvent "
+"plus l'ouvrir car la date de fin est passée."
 
 #: courses/views.py:340
 msgid ""

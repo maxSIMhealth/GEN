@@ -361,3 +361,43 @@ class SectionAfterEndDateTests(DatesTestCase):
         self.client.force_login(make_user(superuser=True))
         url = reverse("admin:courses_section_change", args=[self.quiz_section.pk])
         self.assertContains(self.client.get(url), 'name="after_end_date"')
+
+    def test_hidden_section_message_for_learners(self):
+        set_dates(self.quiz_section, end=PAST)
+        self.assertContains(
+            self.page(),
+            "This section is closed: its contents have been hidden because the end "
+            "date has passed.",
+        )
+
+    def test_section_messages_for_instructors_follow_the_setting(self):
+        set_dates(self.quiz_section, end=PAST)
+        self.client.force_login(self.instructor)
+        self.assertContains(
+            self.page(),
+            "This section is closed: its contents are hidden from learners because "
+            "the end date has passed.",
+        )
+        self.set_mode(Section.AFTER_END_DATE_DISABLE)
+        self.assertContains(
+            self.page(),
+            "This section is closed: learners can see its contents but can no longer "
+            "open them because the end date has passed.",
+        )
+
+    def test_section_messages_are_translated_to_french(self):
+        from django.utils import translation
+
+        messages = [
+            "This section is closed: its contents have been hidden because the end "
+            "date has passed.",
+            "This section is closed: its contents can no longer be opened because the "
+            "end date has passed.",
+            "This section is closed: its contents are hidden from learners because "
+            "the end date has passed.",
+            "This section is closed: learners can see its contents but can no longer "
+            "open them because the end date has passed.",
+        ]
+        with translation.override("fr"):
+            for message in messages:
+                self.assertNotEqual(translation.gettext(message), message)

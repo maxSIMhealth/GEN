@@ -319,16 +319,23 @@ def check_section_dates(
                     messages.warning(
                         request,
                         _(
-                            "This section is closed and its contents have been hidden or disabled because the end date has passed."
+                            "This section is closed: its contents have been hidden because the end date has passed."
                         ),
                     )
                     # clear out section items
                     section_items = SectionItem.objects.none()
+            elif section_object.after_end_date == Section.AFTER_END_DATE_DISABLE:
+                messages.info(
+                    request,
+                    _(
+                        "This section is closed: learners can see its contents but can no longer open them because the end date has passed."
+                    ),
+                )
             else:
                 messages.info(
                     request,
                     _(
-                        "This section is closed and its contents have been hidden or disabled to learners because the end date has passed."
+                        "This section is closed: its contents are hidden from learners because the end date has passed."
                     ),
                 )
     return end_date_passed, section_items, start_date_reached
